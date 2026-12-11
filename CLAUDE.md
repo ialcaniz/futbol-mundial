@@ -8,8 +8,10 @@ Web de un solo archivo (`futbol-mundial.html`, en GitHub Pages como `index.html`
 - Filtros por estado (todos / en directo / próximos / finalizados), por zona (Europa, América, Asia y Oceanía, África, Mundial, Otras) y buscador de equipo o competición.
 - Agrupación por competición o por hora. Muestra marcador, minuto en directo, estadio y TV.
 - Autorrefresco cada 60 s si hay partidos en juego (cada 5 min si es hoy y no hay ninguno).
-- Pestañas **Partidos** / **Equipos**. Equipos lista los de cada liga nacional (`TLEAGUES`: slugs `xxx.N`, `xxx.w.1`, `usa.nwsl`; sin copas ni torneos internacionales) con posición, puntos y PJ; filtros por zona, liga y buscador; orden por nombre A–Z / Z–A, liga (con su clasificación), zona o puntos. Tocar un equipo abre Partidos buscando ese nombre.
-- Guarda pestaña, agrupación, zona y orden de equipos en localStorage (`fm-prefs`), los nombres de liga en caché (`fm-leagues`) y los equipos 12 h (`fm-teams`).
+- Pestañas **Partidos** / **Equipos** / **Ligas** (`setView` y el objeto `VIEWS` muestran u ocultan los bloques de cada una).
+- Ligas: todas las competiciones de `LEAGUES` (ligas, copas y torneos) agrupadas por zona u ordenadas por nombre o nº de equipos; filtros por zona y tipo, y buscador de liga o equipo. Al tocar una se despliega su clasificación (PJ, G, E, P, GF, GC, DG, Pts, colores y leyenda de `note`); tocar un equipo o «Ver partidos de esta competición» abre Partidos con esa búsqueda (si el texto es el nombre exacto de una competición, solo filtra esa).
+- Equipos lista los de cada liga nacional (`TLEAGUES`: slugs `xxx.N`, `xxx.w.1`, `usa.nwsl`; sin copas ni torneos internacionales) con posición, puntos y PJ; filtros por zona, liga y buscador; orden por nombre A–Z / Z–A, liga (con su clasificación), zona o puntos. Tocar un equipo abre Partidos buscando ese nombre.
+- Guarda pestaña, agrupación, zona y orden de equipos en localStorage (`fm-prefs`), los nombres de liga en caché (`fm-leagues`) y las clasificaciones 12 h (`fm-std`, ~250 KB; `loadStd()` las descarga una vez para Equipos y Ligas).
 
 ## Datos: API pública de ESPN (sin clave, con CORS)
 - Servidor principal: `https://site.web.api.espn.com/apis/site/v2/sports/soccer/`. Respaldo: `https://site.api.espn.com/...`, que en Brave y en algunas redes devuelve 403 "Access Denied". La función `api()` prueba uno y luego el otro.
