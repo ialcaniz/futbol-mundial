@@ -6,6 +6,7 @@ Web de un solo archivo (`futbol-mundial.html`, en GitHub Pages como `index.html`
 - Selector de día (ayer, hoy, próximos 7 días y calendario).
 - Gráfico de 24 barras con el número de partidos por hora; un clic en una barra filtra esa hora.
 - Filtros por estado (todos / en directo / próximos / finalizados), por zona (Europa, América, Asia y Oceanía, África, Mundial, Otras) y buscador de equipo o competición.
+- Desplegable de competición (`drawLeagueSel`): las del día en la zona elegida, agrupadas por zona y con su nº de partidos; la elegida se guarda en `fm-prefs` y se mantiene al cambiar de día (con «(0)» y aviso si ese día no juega). Al cambiar a una zona donde no está, se quita.
 - Agrupación por competición o por hora. Muestra marcador, minuto en directo, estadio y TV.
 - Autorrefresco cada 60 s si hay partidos en juego (cada 5 min si es hoy y no hay ninguno).
 - Pestañas **Partidos** / **Equipos** / **Ligas** (`setView` y el objeto `VIEWS` muestran u ocultan los bloques de cada una).
