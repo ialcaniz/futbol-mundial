@@ -262,6 +262,10 @@ footer a{color:inherit}
 /* Ficha del equipo */
 .hero{display:flex;gap:22px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin:8px 0 14px}
 .hero>img{width:110px;height:110px;object-fit:contain;flex:none}
+.hero .ph{position:relative;flex:none;margin:0;width:120px}
+.hero .ph>img:first-child{width:120px;height:150px;object-fit:cover;object-position:top;border-radius:12px;background:light-dark(#e8ece6,#1a2a21);display:block}
+.hero .ph .bdg{position:absolute;right:-8px;top:118px;width:40px;height:40px;object-fit:contain;background:var(--card);border-radius:50%;padding:4px;box-shadow:0 1px 4px #0003}
+.hero .ph figcaption{font-size:10px;margin-top:4px;text-align:center}.hero .ph figcaption a{color:var(--mute)}
 .hero h2{font-size:clamp(32px,5vw,46px);font-weight:800}
 .hero p{margin:4px 0 0;color:var(--mute)}
 .hero p.big{font:600 20px Barlow,sans-serif;color:var(--ink)}
@@ -294,7 +298,7 @@ footer a{color:inherit}
 .scorers small{color:var(--mute);width:44px}
 .fsec{margin:6px 0 18px}
 .fhead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
-@media(max-width:600px){.hero{gap:14px;padding:14px}.hero>img{width:72px;height:72px}.tiles{grid-template-columns:repeat(3,1fr)}.tile b{font-size:26px}}
+@media(max-width:600px){.hero{gap:14px;padding:14px}.hero>img{width:72px;height:72px}.hero .ph{width:84px}.hero .ph>img:first-child{width:84px;height:105px}.hero .ph .bdg{top:78px;width:32px;height:32px}.tiles{grid-template-columns:repeat(3,1fr)}.tile b{font-size:26px}}
 </style>
 <style>
 /* Pestaña Jugadores */
@@ -829,6 +833,7 @@ async function loadCal(){
       // partido a partido de cada competición de la temporada (el gamelog va por liga: ?league=slug&season=año)
       const {ssn,cur}=seasonSplits(a?.athlete,o);
       const yr=ssn.slice(0,4),seen=new Set(),games=[];
+      const at=a?.athlete||{},photo=playerPhoto(at.id,at.displayName,(at.displayDOB||'').slice(-4));
       const logs=await Promise.all([...new Set(cur.map(r=>r.leagueSlug).filter(Boolean))].map(lg=>
         api(`athletes/${id}/gamelog?league=${encodeURIComponent(lg)}${yr?'&season='+yr:''}`,V3).catch(()=>null)));
       for(const g of logs){
@@ -841,7 +846,7 @@ async function loadCal(){
         }
       }
       games.sort((x,y)=>new Date(y.gameDate)-new Date(x.gameDate));
-      cal.player={a:a?.athlete||{},o,games};
+      cal.player={a:at,o,games,photo:await photo};
     }else{
       // la API admite el mes entero (YYYYMM), no rangos de días
       const d=cal.month,j=await api(`${cal.slug}/scoreboard?limit=500&dates=${d.getFullYear()}${pad(d.getMonth()+1)}`);
@@ -1052,6 +1057,27 @@ function openPlayer(id,name){
 // Temporada actual del jugador: sale del resumen de su liga («2026-27 LALIGA Stats» → «2026-27»). Solo cuentan los splits de esa
 // temporada (ESPN también devuelve el Mundial, amistosos y torneos de verano del año anterior). Si aún no tiene datos
 // (p. ej. la MLS 2027 en diciembre), se usa la más reciente que haya.
+// Foto del jugador: primero la de ESPN (tiene pocas); si no, la de su artículo en la Wikipedia inglesa, solo si el
+// artículo es de un futbolista y, cuando indica el año de nacimiento, coincide con el suyo. Si no hay ninguna, null.
+const loadImg=src=>new Promise(r=>{const i=new Image();i.onload=()=>r(i.naturalWidth>1?src:null);i.onerror=()=>r(null);i.src=src});
+async function playerPhoto(id,name,yr){
+  const espn=id?await loadImg(`https://a.espncdn.com/i/headshots/soccer/players/full/${encodeURIComponent(id)}.png`):null;
+  if(espn)return {src:espn};
+  if(!name)return null;
+  try{
+    const ts=[...(yr?[`${name} (footballer, born ${yr})`]:[]),`${name} (footballer)`,`${name} (soccer)`,name];
+    const r=await fetch('https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&prop=pageimages|description&piprop=thumbnail&pithumbsize=400&titles='+encodeURIComponent(ts.join('|')));
+    const q=(await r.json()).query||{},pages=Object.values(q.pages||{});
+    const to=t=>{for(const x of [...(q.normalized||[]),...(q.redirects||[])])if(x.from===t)t=x.to;return t};
+    for(const t of ts){
+      const p=pages.find(p=>p.title===to(t));if(!p||'missing' in p)continue;
+      const d=p.description||'';if(!/football|soccer/i.test(d))continue;
+      const b=d.match(/born (\d{4})/);if(b&&yr&&b[1]!==yr)continue;
+      return p.thumbnail?.source?{src:p.thumbnail.source,page:'https://en.wikipedia.org/wiki/'+encodeURIComponent(p.title.replace(/ /g,'_'))}:null;
+    }
+  }catch(e){}
+  return null;
+}
 function seasonSplits(a,o){
   const rows=o?.statistics?.splits||[];
   const tagOf=x=>String(x||'').match(/^\d{4}(-\d{2})?(?= )/)?.[0]||'';
@@ -1062,7 +1088,7 @@ function seasonSplits(a,o){
 }
 function renderPlayerPage(){
   $('cstatus').textContent='';
-  const {a,o,games=[]}=cal.player||{},T=a?.team||{},v=x=>x??'–';
+  const {a,o,games=[],photo}=cal.player||{},T=a?.team||{},v=x=>x??'–';
   if(!a?.id){$('cout').innerHTML='<div class="empty">ESPN no tiene datos de este jugador.</div>';return}
   const tLogo=teamLogo(T.id,T.logos?.[0]?.href);
   const espn=(a.links||[]).find(l=>l.rel?.includes('playercard'))?.href||'';
@@ -1072,7 +1098,9 @@ function renderPlayerPage(){
   if(a.status?.name&&a.status.name!=='Active')datos.push(['Estado',a.status.name]);
   $('tzline').textContent='Ficha del jugador'+(T.displayName?' · '+T.displayName:'');
 
-  let h=`<div class="hero">${tLogo?`<img src="${esc(tLogo)}" alt="" onerror="this.style.visibility='hidden'">`:''}<div>
+  const pic=photo?`<figure class="ph"><img src="${esc(photo.src)}" alt="${esc(a.displayName||'')}">${tLogo?`<img class="bdg" src="${esc(tLogo)}" alt="" onerror="this.remove()">`:''}${photo.page?`<figcaption><a href="${esc(photo.page)}" target="_blank" rel="noopener" title="Foto de Wikipedia (Wikimedia Commons)">Foto: Wikipedia</a></figcaption>`:''}</figure>`
+    :tLogo?`<img src="${esc(tLogo)}" alt="" onerror="this.style.visibility='hidden'">`:'';
+  let h=`<div class="hero">${pic}<div>
     <h2>${a.flag?.href?`<img class="flag" src="${esc(a.flag.href)}" alt="${esc(a.citizenship||'')}" title="${esc(a.citizenship||'')}">`:''}${esc(a.displayName||cal.name)}</h2>
     <p class="big">${esc([a.displayJersey,POS1[a.position?.name]||a.position?.displayName].filter(Boolean).join(' · '))}${T.id?` · <button class="lnk" data-team="${esc(T.id)}" data-n="${esc(T.displayName||'')}" data-l="${esc(tLogo)}">${esc(T.displayName||'')}</button>`:''}</p>
     ${/^https:\/\/www\.espn\.com\//.test(espn)?`<p><a href="${esc(espn)}" target="_blank" rel="noopener">Ver en ESPN ↗</a></p>`:''}
