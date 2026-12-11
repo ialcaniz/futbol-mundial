@@ -97,7 +97,7 @@ header h1{font-size:clamp(34px,6vw,52px);font-weight:800}
 .seg button.on{background:var(--pitch);color:#fff}
 .bar input,.bar select{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);padding:0 12px}
 .bar input{flex:1 1 200px}
-.bar select.on{border-color:var(--pitch);box-shadow:inset 0 0 0 1px var(--pitch)}
+.bar input.on{border-color:var(--pitch);box-shadow:inset 0 0 0 1px var(--pitch)}
 #league{max-width:100%}
 .msg{padding:10px 0;color:var(--mute);font-size:14px}
 </style>
@@ -115,7 +115,8 @@ header h1{font-size:clamp(34px,6vw,52px);font-weight:800}
     </div>
     <input id="q" type="search" placeholder="Buscar equipo o competición" aria-label="Buscar">
     <select id="region" aria-label="Zona"></select>
-    <select id="league" aria-label="Competición"><option value="all">Todas las competiciones</option></select>
+    <input id="league" type="search" list="leagueList" placeholder="Competición" aria-label="Filtrar por competición" autocomplete="off">
+    <datalist id="leagueList"></datalist>
   </div>
 </div>
 
@@ -348,12 +349,12 @@ const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
 const fmtT=d=>d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'});
 
 let day=today(),cache={},matches=[],timer=null,loadId=0;
-const st={view:'matches',state:'all',group:'league',q:'',region:'all',league:'all',hour:null};
+const st={view:'matches',state:'all',group:'league',q:'',region:'all',league:'',hour:null};
 // Estado de la pestaña Equipos
 const ts={q:'',region:'all',league:'all',sort:'name'};
 // Estado de la pestaña Ligas (open = slug de la competición desplegada)
 const ls={q:'',region:'all',kind:'all',sort:'zone',open:null};
-try{const s=JSON.parse(localStorage.getItem('fm-prefs')||'{}');Object.assign(st,{view:['teams','leagues'].includes(s.view)?s.view:'matches',group:s.group||'league',region:s.region||'all',league:s.league||'all'});
+try{const s=JSON.parse(localStorage.getItem('fm-prefs')||'{}');Object.assign(st,{view:['teams','leagues'].includes(s.view)?s.view:'matches',group:s.group||'league',region:s.region||'all',league:s.league&&s.league!=='all'?s.league:''});
   Object.assign(ts,{region:s.tregion||'all',sort:s.tsort||'name'});
   Object.assign(ls,{region:s.lregion||'all',kind:s.lkind||'all',sort:s.lsort||'zone'})}catch(e){}
 const save=()=>{try{localStorage.setItem('fm-prefs',JSON.stringify({view:st.view,group:st.group,region:st.region,league:st.league,tregion:ts.region,tsort:ts.sort,lregion:ls.region,lkind:ls.kind,lsort:ls.sort}))}catch(e){}};
@@ -468,8 +469,9 @@ function filtered(){
   const q=norm(st.q.trim());
   // si el texto es el nombre exacto de una competición, solo esa ("Spanish LALIGA" no incluye "Spanish LALIGA 2")
   const exact=!!q&&matches.some(m=>norm(m.league)===q);
+  const lq=lgQ(),lex=lgExact(); // filtro de competición
   return matches.filter(m=>(st.state==='all'||m.state===st.state)&&(st.region==='all'||m.region===st.region)
-    &&(st.league==='all'||m.league===st.league)
+    &&lgOk(m,lq,lex)
     &&(st.hour===null||m.start.getHours()===st.hour)
     &&(!q||(exact?norm(m.league)===q:norm(m.home.n+' '+m.away.n+' '+m.league).includes(q))));
 }
@@ -490,19 +492,19 @@ function row(m,showLeague=st.group==='time'){
    <div class="teams">${team(m.home)}${team(m.away)}${meta?`<div class="meta">${meta}</div>`:''}</div></div>`;
 }
 
-// Desplegable de competiciones del día (de la zona elegida), agrupadas por zona y con su número de partidos.
-// La elegida se mantiene al cambiar de día aunque ese día no juegue (sale con 0).
+// Filtro de competición: campo de texto con sugerencias (datalist) de las competiciones del día en la zona elegida.
+// Texto parcial («premier», «brasil») = todas las que lo contienen; nombre exacto = solo esa. Se mantiene al cambiar de día.
+const lgQ=()=>norm(st.league.trim());
+const lgExact=()=>{const q=lgQ();return !!q&&matches.some(m=>norm(m.league)===q)};
+const lgOk=(m,q=lgQ(),ex=lgExact())=>!q||(ex?norm(m.league)===q:norm(m.league).includes(q));
 function drawLeagueSel(){
   const cnt=new Map(),zone=new Map();
   for(const m of matches)if(st.region==='all'||m.region===st.region){cnt.set(m.league,(cnt.get(m.league)||0)+1);zone.set(m.league,m.region)}
-  if(st.league!=='all'&&!cnt.has(st.league)){cnt.set(st.league,0);zone.set(st.league,matches.find(m=>m.league===st.league)?.region||'')}
-  const zs=[...new Set(zone.values())].sort((a,b)=>regions.indexOf(a)-regions.indexOf(b));
-  const opt=l=>`<option value="${esc(l)}">${esc(l)} (${cnt.get(l)})</option>`;
-  const byZone=z=>[...cnt.keys()].filter(l=>zone.get(l)===z).sort((a,b)=>a.localeCompare(b,'es'));
-  $('league').innerHTML=`<option value="all">Todas las competiciones (${cnt.size-(st.league!=='all'&&!cnt.get(st.league)?1:0)})</option>`+
-    (st.region==='all'&&zs.length>1?zs.map(z=>`<optgroup label="${esc(z||'Otras')}">${byZone(z).map(opt).join('')}</optgroup>`).join(''):zs.flatMap(byZone).map(opt).join(''));
-  $('league').value=st.league;
-  $('league').classList.toggle('on',st.league!=='all');
+  const names=[...cnt.keys()].sort((a,b)=>(regions.indexOf(zone.get(a))-regions.indexOf(zone.get(b)))||a.localeCompare(b,'es'));
+  $('leagueList').innerHTML=names.map(l=>`<option value="${esc(l)}">${esc(zone.get(l)||'Otras')} · ${cnt.get(l)} ${cnt.get(l)===1?'partido':'partidos'}</option>`).join('');
+  $('league').placeholder=`Competición (${cnt.size} hoy)`.replace(' hoy',+day===+today()?' hoy':' este día');
+  if($('league').value!==st.league)$('league').value=st.league;
+  $('league').classList.toggle('on',!!lgQ());
 }
 
 function render(){
@@ -520,7 +522,7 @@ function render(){
   drawLeagueSel();
   // lista
   if(!$('status').textContent.startsWith('No se ha'))$('status').textContent=all.length?`${list.length} de ${all.length} partidos`:'';
-  if(!list.length){$('out').innerHTML=`<div class="empty">${all.length?(st.q?'Ningún partido de «'+esc(st.q)+'» este día con esos filtros. Prueba otro día.':st.league!=='all'&&!matches.some(m=>m.league===st.league)?'«'+esc(st.league)+'» no juega este día. Prueba otro día o elige otra competición.':'Ningún partido con esos filtros.'):'No hay partidos registrados para este día.'}</div>`;return}
+  if(!list.length){$('out').innerHTML=`<div class="empty">${all.length?(st.q?'Ningún partido de «'+esc(st.q)+'» este día con esos filtros. Prueba otro día.':lgQ()&&!matches.some(m=>lgOk(m))?'Ninguna competición con «'+esc(st.league)+'» juega este día. Prueba otro día o cambia el texto.':'Ningún partido con esos filtros.'):'No hay partidos registrados para este día.'}</div>`;return}
   const groups=new Map();
   for(const m of list){
     const k=st.group==='league'?m.league:pad(m.start.getHours())+':00';
@@ -550,9 +552,9 @@ $('fgroup').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.data
 $('q').addEventListener('input',e=>{st.q=e.target.value;render()});
 $('region').addEventListener('change',e=>{st.region=e.target.value;
   // si la competición elegida no es de la nueva zona, se quita ese filtro
-  if(st.league!=='all'&&st.region!=='all'&&!matches.some(m=>m.league===st.league&&m.region===st.region))st.league='all';
+  if(lgQ()&&st.region!=='all'&&matches.some(m=>lgOk(m))&&!matches.some(m=>lgOk(m)&&m.region===st.region)){st.league='';$('league').value=''}
   save();render()});
-$('league').addEventListener('change',e=>{st.league=e.target.value;save();render()});
+$('league').addEventListener('input',e=>{st.league=e.target.value;save();render()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&+day===+today())fetchDay(day,true)});
 
 // ---------- Clasificaciones: pestañas Equipos y Ligas ----------
