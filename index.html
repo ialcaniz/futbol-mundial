@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fútbol mundial hoy</title>
+<meta name="claude:search" content="Agenda de partidos de fútbol de todo el mundo para cualquier día, con horas en la zona horaria local, resultados en directo y finales. Se filtra por estado, competición o equipo y se ve cuántos partidos hay en cada hora. Parecido a un livescore o a la sección de resultados de un diario deportivo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f6f2,#0b130e);--card:light-dark(#fff,#14201a);--ink:light-dark(#0f1a14,#e8efe9);--mute:light-dark(#5b6a60,#93a499);--line:light-dark(#dfe5df,#22332a);--pitch:#0f5a32;--pitch2:#0a4325;--acc:#ffd21f;--live:#e0262f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;margin:0;line-height:1.05}
+button,input,select{font:inherit;font-size:16px}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--pitch);color:#fff;background-image:repeating-linear-gradient(90deg,transparent 0 80px,rgba(255,255,255,.04) 80px 160px)}
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px;padding-top:28px;padding-bottom:18px}
+header h1{font-size:clamp(34px,6vw,52px);font-weight:800}
+.sub{color:#cfe6d6;margin-top:6px}
+.stats{display:flex;gap:22px;flex-wrap:wrap}
+.stat b{display:block;font:800 34px/1 "Barlow Condensed",sans-serif}
+.stat span{font-size:13px;color:#cfe6d6}
+.stat.l b{color:var(--acc)}
+.days{display:flex;gap:6px;overflow-x:auto;padding-bottom:14px;scroll-snap-type:x mandatory}
+.days button{flex:none;scroll-snap-align:start;min-height:44px;padding:6px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:transparent;color:#fff;cursor:pointer;text-align:center;line-height:1.15}
+.days button small{display:block;font-size:13px;opacity:.8}
+.days button.on{background:var(--acc);color:#111;border-color:var(--acc);font-weight:600}
+.days input{min-height:44px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:var(--pitch2);color:#fff;padding:0 10px;color-scheme:dark}
+</style>
+<header>
+  <div class="wrap top">
+    <div>
+      <h1 id="title">Partidos de fútbol en el mundo</h1>
+      <div class="sub" id="tzline">Horas en tu zona horaria</div>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="sTot">–</b><span>partidos</span></div>
+      <div class="stat l"><b id="sLive">–</b><span>en directo</span></div>
+      <div class="stat"><b id="sComp">–</b><span>competiciones</span></div>
+    </div>
+  </div>
+  <div class="wrap days" id="days"></div>
+</header>
+
+<style>
+.hours{background:var(--pitch2);color:#fff;padding:14px 0 10px}
+.hours #hours{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:3px;align-items:end;height:92px}
+.hb{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;cursor:pointer;background:none;border:0;padding:0;color:#fff}
+.hb i{display:block;width:100%;background:#3fae6a;border-radius:3px 3px 0 0;min-height:2px}
+.hb.now i{background:var(--acc)}
+.hb.sel i{background:#fff}
+.hb span{font-size:11px;opacity:.75;margin-top:4px}
+.hb em{font-style:normal;font-size:11px;opacity:.9}
+.hcap{font-size:13px;color:#cfe6d6;margin-top:6px}
+@media(max-width:600px){.hb span{font-size:9px}.hb em{display:none}}
+</style>
+<section class="hours" aria-label="Partidos por hora">
+  <div class="wrap" id="hours"></div>
+  <div class="wrap hcap" id="hcap">Partidos que empiezan en cada hora · toca una barra para filtrar</div>
+</section>
+
+<style>
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar .wrap{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-top:10px;padding-bottom:10px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{min-height:44px;padding:0 14px;border:0;background:var(--card);color:var(--ink);cursor:pointer}
+.seg button.on{background:var(--pitch);color:#fff}
+.bar input,.bar select{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);padding:0 12px}
+.bar input{flex:1 1 200px}
+.msg{padding:10px 0;color:var(--mute);font-size:14px}
+</style>
+<div class="bar">
+  <div class="wrap">
+    <div class="seg" id="fstate">
+      <button data-v="all" class="on">Todos</button>
+      <button data-v="in">En directo</button>
+      <button data-v="pre">Próximos</button>
+      <button data-v="post">Finalizados</button>
+    </div>
+    <div class="seg" id="fgroup">
+      <button data-v="league" class="on">Por competición</button>
+      <button data-v="time">Por hora</button>
+    </div>
+    <input id="q" type="search" placeholder="Buscar equipo o competición" aria-label="Buscar">
+    <select id="region" aria-label="Zona"></select>
+  </div>
+</div>
+
+<style>
+main{padding:18px 0 40px}
+.grp{margin-bottom:22px}
+.grp h2{font-size:24px;display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.grp h2 img{width:26px;height:26px;object-fit:contain}
+.grp h2 small{font:500 14px Barlow,sans-serif;color:var(--mute)}
+.list{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.m{display:grid;grid-template-columns:70px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 14px;border-top:1px solid var(--line)}
+.m:first-child{border-top:0}
+.tm{font:600 20px "Barlow Condensed",sans-serif;text-align:center}
+.tm small{display:block;font:500 12px Barlow,sans-serif;color:var(--mute)}
+.m.in .tm{color:var(--live)}
+.m.in .tm small{color:var(--live);font-weight:600}
+.teams div{display:flex;align-items:center;gap:8px;line-height:1.35}
+.teams img{width:20px;height:20px;object-fit:contain;flex:none}
+.teams .w{font-weight:600}
+.meta{font-size:13px;color:var(--mute);margin-top:2px}
+.sc{font:800 22px/1.35 "Barlow Condensed",sans-serif;text-align:right;min-width:28px}
+.m.in .sc{color:var(--live)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--live);margin-right:4px;animation:p 1.2s infinite}
+@keyframes p{50%{opacity:.25}}
+.empty{padding:40px 16px;text-align:center;color:var(--mute)}
+.load{height:4px;background:var(--line);border-radius:2px;overflow:hidden;margin:8px 0}
+.load i{display:block;height:100%;background:var(--pitch);width:0;transition:width .2s}
+footer{font-size:13px;color:var(--mute);padding:20px 0 40px;border-top:1px solid var(--line)}
+footer a{color:inherit}
+</style>
+<main class="wrap">
+  <div id="status" class="msg">Cargando partidos…</div>
+  <div class="load" id="load"><i id="loadbar"></i></div>
+  <div id="out"></div>
+</main>
+<footer class="wrap">Datos de la API pública de ESPN. Se actualiza solo cada minuto cuando hay partidos en juego. <span id="upd"></span></footer>
+
+<script>
+{
+const LEAGUES=[
+ // [slug, zona]
+ ['esp.1','Europa'],['esp.2','Europa'],['esp.copa_del_rey','Europa'],['esp.super_cup','Europa'],
+ ['eng.1','Europa'],['eng.2','Europa'],['eng.3','Europa'],['eng.fa','Europa'],['eng.league_cup','Europa'],
+ ['ita.1','Europa'],['ita.2','Europa'],['ita.coppa_italia','Europa'],
+ ['ger.1','Europa'],['ger.2','Europa'],['ger.dfb_pokal','Europa'],
+ ['fra.1','Europa'],['fra.2','Europa'],['fra.coupe_de_france','Europa'],
+ ['por.1','Europa'],['ned.1','Europa'],['bel.1','Europa'],['sco.1','Europa'],['tur.1','Europa'],
+ ['gre.1','Europa'],['aut.1','Europa'],['sui.1','Europa'],['den.1','Europa'],['nor.1','Europa'],
+ ['swe.1','Europa'],['rus.1','Europa'],['irl.1','Europa'],['cyp.1','Europa'],
+ ['uefa.champions','Europa'],['uefa.europa','Europa'],['uefa.europa.conf','Europa'],['uefa.nations','Europa'],
+ ['uefa.euro','Europa'],['uefa.wchampions','Europa'],['esp.w.1','Europa'],['eng.w.1','Europa'],
+ ['fifa.world','Mundial'],['fifa.worldq.uefa','Mundial'],['fifa.worldq.conmebol','Mundial'],
+ ['fifa.worldq.concacaf','Mundial'],['fifa.worldq.afc','Mundial'],['fifa.worldq.caf','Mundial'],
+ ['fifa.friendly','Mundial'],['fifa.cwc','Mundial'],['fifa.intercontinental_cup','Mundial'],['club.friendly','Mundial'],
+ ['usa.1','América'],['usa.nwsl','América'],['usa.open','América'],['mex.1','América'],['mex.2','América'],
+ ['concacaf.champions','América'],['concacaf.gold','América'],['bra.1','América'],['bra.2','América'],
+ ['bra.copa_do_brazil','América'],['arg.1','América'],['arg.copa','América'],['col.1','América'],['chi.1','América'],
+ ['per.1','América'],['uru.1','América'],['ecu.1','América'],['par.1','América'],['bol.1','América'],['ven.1','América'],
+ ['conmebol.libertadores','América'],['conmebol.sudamericana','América'],['conmebol.america','America'],
+ ['jpn.1','Asia y Oceanía'],['kor.1','Asia y Oceanía'],['chn.1','Asia y Oceanía'],['ksa.1','Asia y Oceanía'],
+ ['ind.1','Asia y Oceanía'],['aus.1','Asia y Oceanía'],['afc.champions','Asia y Oceanía'],['afc.asian.cup','Asia y Oceanía'],
+ ['rsa.1','África'],['egy.1','África'],['caf.nations','África'],['caf.champions','África']
+];
+// Dos servidores de ESPN: algunos navegadores (Brave) o redes bloquean uno de ellos
+const HOSTS=['https://site.web.api.espn.com','https://site.api.espn.com'];
+let hostIx=0;
+async function api(path){
+  for(let t=0;t<HOSTS.length;t++){
+    const i=(hostIx+t)%HOSTS.length;
+    try{const r=await fetch(HOSTS[i]+'/apis/site/v2/sports/soccer/'+path);
+      if(r.ok){hostIx=i;return await r.json()}
+      if(r.status===400||r.status===404)return null;
+    }catch(e){}
+  }
+  throw new Error('sin conexión');
+}
+const TZ=Intl.DateTimeFormat().resolvedOptions().timeZone;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate());
+const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
+const fmtT=d=>d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'});
+
+let day=today(),cache={},matches=[],timer=null,loadId=0;
+const st={state:'all',group:'league',q:'',region:'all',hour:null};
+try{const s=JSON.parse(localStorage.getItem('fm-prefs')||'{}');Object.assign(st,{group:s.group||'league',region:s.region||'all'})}catch(e){}
+const save=()=>{try{localStorage.setItem('fm-prefs',JSON.stringify({group:st.group,region:st.region}))}catch(e){}};
+
+$('tzline').textContent='Horas en tu zona horaria ('+TZ+')';
+const regions=['all',...new Set(LEAGUES.map(l=>l[1]==='America'?'América':l[1])),'Otras'];
+$('region').innerHTML=regions.map(r=>`<option value="${r}">${r==='all'?'Todas las zonas':r}</option>`).join('');
+$('region').value=st.region;
+
+function drawDays(){
+  const t=today();
+  let h='';
+  for(let i=-3;i<=7;i++){
+    const d=addDays(t,i),on=+d===+day;
+    const lab=i===0?'Hoy':i===-1?'Ayer':i===1?'Mañana':d.toLocaleDateString('es-ES',{weekday:'short'});
+    h+=`<button data-d="${+d}" class="${on?'on':''}">${lab}<small>${d.toLocaleDateString('es-ES',{day:'numeric',month:'short'})}</small></button>`;
+  }
+  h+=`<input type="date" id="pick" aria-label="Elegir fecha" value="${day.getFullYear()}-${pad(day.getMonth()+1)}-${pad(day.getDate())}">`;
+  $('days').innerHTML=h;
+  $('days').querySelector('.on')?.scrollIntoView({inline:'center',block:'nearest'});
+}
+
+async function pool(items,n,fn){
+  let i=0;const run=async()=>{while(i<items.length){const k=i++;await fn(items[k],k)}};
+  await Promise.all(Array.from({length:n},run));
+}
+
+// id de liga ESPN -> {name, logo, region}; se rellena con las consultas por liga
+const LG=new Map();
+try{for(const [k,v] of JSON.parse(localStorage.getItem('fm-leagues')||'[]'))LG.set(k,v)}catch(e){}
+const ZONES={
+ 'Europa':'esp eng ita ger fra por ned bel sco tur gre aut sui den nor swe rus irl cyp uefa cro srb cze pol rou ukr hun bul svk svn isr wal nir fin isl',
+ 'América':'usa mex bra arg col chi per uru ecu par bol ven crc hon gua slv pan jam can conmebol concacaf',
+ 'Asia y Oceanía':'jpn kor chn ksa ind aus afc idn tha mas vie qat uae nzl',
+ 'África':'rsa egy caf nga mar gha ken tun alg',
+ 'Mundial':'fifa club'};
+const regionOf=slug=>{const p=String(slug||'').split('.')[0];for(const [z,l] of Object.entries(ZONES))if(l.split(' ').includes(p))return z;return 'Otras'};
+const prettySlug=s=>/^\d{4}/.test(s||'')?s.replace(/^\d{4}(-\d{2})?-/,'').split('-').map(w=>w[0].toUpperCase()+w.slice(1)).join(' '):'';
+
+async function fetchDay(d,silent){
+  const id=++loadId,key=ymd(d);
+  const raw=new Map();let done=0,ok=0;
+  // 3 consultas al listado global (la API no admite rangos) + 1 por liga para nombres y partidos extra
+  const jobs=[...[-1,0,1].map(n=>['all',null,ymd(addDays(d,n))]),...LEAGUES.map(([s,r])=>[s,r,key])];
+  if(!silent){$('load').style.display='block';$('status').textContent='Cargando partidos…'}
+  await pool(jobs,10,async([slug,region,date])=>{
+    try{
+      const j=await api(slug+'/scoreboard?limit=1000&dates='+date);ok++;
+      if(j){
+        const lg=j.leagues?.[0];
+        if(slug!=='all'&&lg?.id)LG.set(String(lg.id),{name:lg.name||slug,logo:lg.logos?.[0]?.href||'',region:region==='America'?'América':region});
+        for(const e of j.events||[])if(!raw.has(e.id))raw.set(e.id,{e,lid:slug!=='all'&&lg?.id?String(lg.id):(String(e.uid||'').match(/l:(\d+)/)||[])[1]});
+      }
+    }catch(err){}
+    done++;
+    if(id===loadId&&!silent)$('loadbar').style.width=(done/jobs.length*100)+'%';
+  });
+  // ligas desconocidas: se pide el detalle de un partido de cada una para saber su nombre
+  const unknown=new Map();
+  for(const {e,lid} of raw.values())if(lid&&!LG.has(lid)&&!unknown.has(lid)&&ymd(new Date(e.date))===key)unknown.set(lid,e.id);
+  await pool([...unknown],8,async([lid,ev])=>{
+    try{
+      const j=await api('all/summary?event='+ev)||{};
+      const l=j.header?.league;
+      if(l?.name)LG.set(lid,{name:l.name,logo:l.logos?.[0]?.href||'',region:regionOf(l.slug)});
+    }catch(err){}
+  });
+  try{localStorage.setItem('fm-leagues',JSON.stringify([...LG]))}catch(e){}
+  const found=new Map();
+  for(const {e,lid} of raw.values()){
+    const s=new Date(e.date);
+    if(ymd(s)!==key)continue;
+    const info=LG.get(lid)||{name:prettySlug(e.season?.slug)||'Otras competiciones',logo:'',region:'Otras'};
+    const c=e.competitions?.[0]||{};
+    const t=c.competitors||[];
+    const home=t.find(x=>x.homeAway==='home')||t[0]||{},away=t.find(x=>x.homeAway==='away')||t[1]||{};
+    found.set(e.id,{id:e.id,start:s,league:info.name,llogo:info.logo,region:info.region,
+      state:e.status?.type?.state||'pre',detail:e.status?.type?.shortDetail||'',clock:e.status?.displayClock||'',
+      home:{n:home.team?.displayName||'?',l:home.team?.logo||'',s:home.score,w:home.winner},
+      away:{n:away.team?.displayName||'?',l:away.team?.logo||'',s:away.score,w:away.winner},
+      venue:c.venue?.fullName||'',city:c.venue?.address?.city||'',tv:(c.broadcasts||[]).flatMap(b=>b.names||[]).join(', ')});
+  }
+  if(id!==loadId)return;
+  $('load').style.display='none';$('loadbar').style.width='0';
+  if(!ok){
+    matches=[];
+    $('status').textContent='No se ha podido conectar con ESPN. Si estás viendo esta página dentro de la app de Claude, descarga el archivo y ábrelo con doble clic en Chrome o Edge: la vista previa de Claude bloquea las conexiones externas. Si ya está en el navegador, comprueba si tu red (proxy o firewall del trabajo) bloquea espn.com. En Brave, prueba a desactivar los escudos (icono del león) para esta página.';
+    render();return;
+  }
+  cache[key]=[...found.values()].sort((a,b)=>a.start-b.start||a.league.localeCompare(b.league));
+  matches=cache[key];
+  $('upd').textContent='Última actualización: '+fmtT(new Date())+'.';
+  render();schedule();
+}
+
+function schedule(){
+  clearTimeout(timer);
+  const isToday=+day===+today();
+  const active=matches.some(m=>m.state==='in')||(isToday&&matches.some(m=>m.state==='pre'&&m.start-new Date()<15*60e3));
+  if(isToday||active)timer=setTimeout(()=>fetchDay(day,true),active?60e3:5*60e3);
+}
+
+function filtered(){
+  const q=st.q.trim().toLowerCase();
+  return matches.filter(m=>(st.state==='all'||m.state===st.state)&&(st.region==='all'||m.region===st.region)
+    &&(st.hour===null||m.start.getHours()===st.hour)
+    &&(!q||(m.home.n+' '+m.away.n+' '+m.league).toLowerCase().includes(q)));
+}
+
+function row(m){
+  const live=m.state==='in',post=m.state==='post',pre=m.state==='pre';
+  let tm=fmtT(m.start),sub='';
+  if(live){sub='<span class="dot"></span>'+esc(m.detail||m.clock)}
+  else if(post){sub=esc(m.detail||'Final')}
+  else if(/postp|aplaz|canc|susp/i.test(m.detail)){sub=esc(m.detail)}
+  const sc=pre?'':`${esc(m.home.s??'')}<br>${esc(m.away.s??'')}`;
+  const img=u=>u?`<img src="${esc(u)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">`:'<img alt="" style="visibility:hidden">';
+  const meta=[st.group==='time'?m.league:'',m.venue&&(m.venue+(m.city?' · '+m.city:'')),m.tv&&('TV: '+m.tv)].filter(Boolean).map(esc).join(' · ');
+  return `<div class="m ${m.state}"><div class="tm">${tm}<small>${sub}</small></div>
+   <div class="teams"><div class="${post&&m.home.w?'w':''}">${img(m.home.l)}${esc(m.home.n)}</div>
+   <div class="${post&&m.away.w?'w':''}">${img(m.away.l)}${esc(m.away.n)}</div>${meta?`<div class="meta">${meta}</div>`:''}</div>
+   <div class="sc">${sc}</div></div>`;
+}
+
+function render(){
+  const all=matches,list=filtered();
+  $('sTot').textContent=all.length;
+  $('sLive').textContent=all.filter(m=>m.state==='in').length;
+  $('sComp').textContent=new Set(all.map(m=>m.league)).size;
+  const label=+day===+today()?'hoy':day.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'});
+  $('title').textContent='Partidos de fútbol en el mundo, '+label;
+  // horas
+  const cnt=Array(24).fill(0);all.forEach(m=>cnt[m.start.getHours()]++);
+  const mx=Math.max(1,...cnt),nowH=+day===+today()?new Date().getHours():-1;
+  $('hours').innerHTML=cnt.map((c,h)=>`<button class="hb ${h===nowH?'now':''} ${st.hour===h?'sel':''}" data-h="${h}" aria-label="${c} partidos a las ${h}:00">${c?`<em>${c}</em>`:''}<i style="height:${c/mx*70}%"></i><span>${pad(h)}</span></button>`).join('');
+  $('hcap').textContent=st.hour===null?'Partidos que empiezan en cada hora · toca una barra para filtrar':`Mostrando solo las ${pad(st.hour)}:00 · toca otra vez para quitar el filtro`;
+  // lista
+  if(!$('status').textContent.startsWith('No se ha'))$('status').textContent=all.length?`${list.length} de ${all.length} partidos`:'';
+  if(!list.length){$('out').innerHTML=`<div class="empty">${all.length?'Ningún partido con esos filtros.':'No hay partidos registrados para este día.'}</div>`;return}
+  const groups=new Map();
+  for(const m of list){
+    const k=st.group==='league'?m.league:pad(m.start.getHours())+':00';
+    if(!groups.has(k))groups.set(k,{logo:st.group==='league'?m.llogo:'',items:[],region:m.region});
+    groups.get(k).items.push(m);
+  }
+  let arr=[...groups.entries()];
+  if(st.group==='league')arr.sort((a,b)=>(b[1].items.some(m=>m.state==='in')-a[1].items.some(m=>m.state==='in'))||a[1].items[0].start-b[1].items[0].start);
+  $('out').innerHTML=arr.map(([k,g])=>`<section class="grp"><h2>${g.logo?`<img src="${esc(g.logo)}" alt="" loading="lazy" onerror="this.remove()">`:''}${esc(k)} <small>${g.items.length} ${g.items.length===1?'partido':'partidos'}${st.group==='league'?' · '+esc(g.region):''}</small></h2><div class="list">${g.items.map(row).join('')}</div></section>`).join('');
+}
+
+function setDay(d){
+  day=d;st.hour=null;drawDays();
+  const k=ymd(d);
+  if(cache[k]){matches=cache[k];render()}else{matches=[];$('out').innerHTML='';}
+  fetchDay(d,!!cache[k]);
+}
+
+$('days').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setDay(new Date(+b.dataset.d))});
+$('days').addEventListener('change',e=>{if(e.target.id==='pick'&&e.target.value){const [y,m,d]=e.target.value.split('-').map(Number);setDay(new Date(y,m-1,d))}});
+$('hours').addEventListener('click',e=>{const b=e.target.closest('.hb');if(!b)return;const h=+b.dataset.h;st.hour=st.hour===h?null:h;render()});
+for(const [id,k] of [['fstate','state'],['fgroup','group']]){
+  $(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st[k]=b.dataset.v;
+    $(id).querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));save();render()});
+}
+$('fgroup').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.v===st.group));
+$('q').addEventListener('input',e=>{st.q=e.target.value;render()});
+$('region').addEventListener('change',e=>{st.region=e.target.value;save();render()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&+day===+today())fetchDay(day,true)});
+
+drawDays();fetchDay(day);
+}
+</script>
+</body>
+</html>
