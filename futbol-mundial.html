@@ -17,6 +17,7 @@ button,input,select{font:inherit;font-size:16px}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .wrap{max-width:1240px;margin:0 auto;padding:0 16px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -35,6 +36,11 @@ header h1{font-size:clamp(34px,6vw,52px);font-weight:800}
 .days button small{display:block;font-size:13px;opacity:.8}
 .days button.on{background:var(--acc);color:#111;border-color:var(--acc);font-weight:600}
 .days input{min-height:44px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:var(--pitch2);color:#fff;padding:0 10px;color-scheme:dark}
+/* Pestañas Partidos / Equipos */
+.tabs{display:flex;gap:4px;margin-bottom:10px;border-bottom:1px solid rgba(255,255,255,.18)}
+.tabs button{min-height:44px;padding:0 18px;border:0;border-bottom:3px solid transparent;margin-bottom:-1px;background:none;color:#cfe6d6;font:600 19px "Barlow Condensed",sans-serif;letter-spacing:.03em;text-transform:uppercase;cursor:pointer}
+.tabs button:hover{color:#fff}
+.tabs button.on{color:#fff;border-bottom-color:var(--acc)}
 </style>
 <header>
   <div class="wrap top">
@@ -42,12 +48,21 @@ header h1{font-size:clamp(34px,6vw,52px);font-weight:800}
       <h1 id="title">Partidos de fútbol en el mundo</h1>
       <div class="sub" id="tzline">Horas en tu zona horaria</div>
     </div>
-    <div class="stats">
+    <div class="stats" id="mstats">
       <div class="stat"><b id="sTot">–</b><span>partidos</span></div>
       <div class="stat l"><b id="sLive">–</b><span>en directo</span></div>
       <div class="stat"><b id="sComp">–</b><span>competiciones</span></div>
     </div>
+    <div class="stats" id="tstats" hidden>
+      <div class="stat"><b id="tTot">–</b><span>equipos</span></div>
+      <div class="stat l"><b id="tLg">–</b><span>ligas</span></div>
+      <div class="stat"><b id="tZn">–</b><span>zonas</span></div>
+    </div>
   </div>
+  <nav class="wrap tabs" id="tabs" aria-label="Secciones">
+    <button data-v="matches" class="on" aria-pressed="true">Partidos</button>
+    <button data-v="teams" aria-pressed="false">Equipos</button>
+  </nav>
   <div class="wrap days" id="days"></div>
 </header>
 
@@ -63,7 +78,7 @@ header h1{font-size:clamp(34px,6vw,52px);font-weight:800}
 .hcap{font-size:13px;color:#cfe6d6;margin-top:6px}
 @media(max-width:600px){.hb span{font-size:9px}.hb em{display:none}}
 </style>
-<section class="hours" aria-label="Partidos por hora">
+<section class="hours" id="hoursSec" aria-label="Partidos por hora">
   <div class="wrap" id="hours"></div>
   <div class="wrap hcap" id="hcap">Partidos que empiezan en cada hora · toca una barra para filtrar</div>
 </section>
@@ -78,7 +93,7 @@ header h1{font-size:clamp(34px,6vw,52px);font-weight:800}
 .bar input{flex:1 1 200px}
 .msg{padding:10px 0;color:var(--mute);font-size:14px}
 </style>
-<div class="bar">
+<div class="bar" id="mbar">
   <div class="wrap">
     <div class="seg" id="fstate">
       <button data-v="all" class="on">Todos</button>
@@ -125,10 +140,38 @@ main{padding:18px 0 40px}
 footer{font-size:13px;color:var(--mute);padding:20px 0 40px;border-top:1px solid var(--line)}
 footer a{color:inherit}
 </style>
-<main class="wrap">
+<main class="wrap" id="mmain">
   <div id="status" class="msg">Cargando partidos…</div>
   <div class="load" id="load"><i id="loadbar"></i></div>
   <div id="out"></div>
+</main>
+
+<style>
+/* Pestaña Equipos: una fila por equipo con posición, escudo, nombre, liga y puntos */
+.tr{display:grid;grid-template-columns:30px 34px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;padding:10px 14px;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.tr:first-child{border-top:0}
+.tr:hover{background:light-dark(#eef3ed,#1a2a21)}
+.tr .pos{font:600 18px "Barlow Condensed",sans-serif;color:var(--mute);text-align:center}
+.tr img{width:34px;height:34px;object-fit:contain}
+.tr .n{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tr .meta{display:block;margin-top:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tbar select{flex:1 1 150px}
+.tr .pts{font:800 24px/1 "Barlow Condensed",sans-serif;text-align:right}
+.tr .pts small{display:block;font:500 12px/1.4 Barlow,sans-serif;color:var(--mute)}
+@media(max-width:600px){.tr{grid-template-columns:24px 28px minmax(0,1fr) auto;gap:10px;padding:10px 12px}.tr img{width:28px;height:28px}}
+</style>
+<div class="bar" id="tbar" hidden>
+  <div class="wrap">
+    <input id="tq" type="search" placeholder="Buscar equipo o liga" aria-label="Buscar equipo">
+    <select id="tregion" aria-label="Zona de los equipos"></select>
+    <select id="tleague" aria-label="Liga"></select>
+    <select id="tsort" aria-label="Ordenar equipos"></select>
+  </div>
+</div>
+<main class="wrap" id="tmain" hidden>
+  <div id="tstatus" class="msg"></div>
+  <div class="load" id="tload" style="display:none"><i id="tloadbar"></i></div>
+  <div id="tout"></div>
 </main>
 <footer class="wrap">Datos de la API pública de ESPN. Se actualiza solo cada minuto cuando hay partidos en juego. <span id="upd"></span></footer>
 
@@ -161,10 +204,12 @@ const LEAGUES=[
 // Dos servidores de ESPN: algunos navegadores (Brave) o redes bloquean uno de ellos
 const HOSTS=['https://site.web.api.espn.com','https://site.api.espn.com'];
 let hostIx=0;
-async function api(path){
+// Rutas de la API: SITE para marcadores y detalles, STD para clasificaciones (la de /teams no admite CORS)
+const SITE='/apis/site/v2/sports/soccer/',STD='/apis/v2/sports/soccer/';
+async function api(path,base=SITE){
   for(let t=0;t<HOSTS.length;t++){
     const i=(hostIx+t)%HOSTS.length;
-    try{const r=await fetch(HOSTS[i]+'/apis/site/v2/sports/soccer/'+path);
+    try{const r=await fetch(HOSTS[i]+base+path);
       if(r.ok){hostIx=i;return await r.json()}
       if(r.status===400||r.status===404)return null;
     }catch(e){}
@@ -181,9 +226,12 @@ const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
 const fmtT=d=>d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'});
 
 let day=today(),cache={},matches=[],timer=null,loadId=0;
-const st={state:'all',group:'league',q:'',region:'all',hour:null};
-try{const s=JSON.parse(localStorage.getItem('fm-prefs')||'{}');Object.assign(st,{group:s.group||'league',region:s.region||'all'})}catch(e){}
-const save=()=>{try{localStorage.setItem('fm-prefs',JSON.stringify({group:st.group,region:st.region}))}catch(e){}};
+const st={view:'matches',state:'all',group:'league',q:'',region:'all',hour:null};
+// Estado de la pestaña Equipos
+const ts={q:'',region:'all',league:'all',sort:'name'};
+try{const s=JSON.parse(localStorage.getItem('fm-prefs')||'{}');Object.assign(st,{view:s.view==='teams'?'teams':'matches',group:s.group||'league',region:s.region||'all'});
+  Object.assign(ts,{region:s.tregion||'all',sort:s.tsort||'name'})}catch(e){}
+const save=()=>{try{localStorage.setItem('fm-prefs',JSON.stringify({view:st.view,group:st.group,region:st.region,tregion:ts.region,tsort:ts.sort}))}catch(e){}};
 
 $('tzline').textContent='Horas en tu zona horaria ('+TZ+')';
 const regions=['all',...new Set(LEAGUES.map(l=>l[1]==='America'?'América':l[1])),'Otras'];
@@ -231,7 +279,7 @@ async function fetchDay(d,silent){
       const j=await api(slug+'/scoreboard?limit=1000&dates='+date);ok++;
       if(j){
         const lg=j.leagues?.[0];
-        if(slug!=='all'&&lg?.id)LG.set(String(lg.id),{name:lg.name||slug,logo:lg.logos?.[0]?.href||'',region:region==='America'?'América':region});
+        if(slug!=='all'&&lg?.id)LG.set(String(lg.id),{name:lg.name||slug,logo:lg.logos?.[0]?.href||'',region:region==='America'?'América':region,slug});
         for(const e of j.events||[])if(!raw.has(e.id))raw.set(e.id,{e,lid:slug!=='all'&&lg?.id?String(lg.id):(String(e.uid||'').match(/l:(\d+)/)||[])[1]});
       }
     }catch(err){}
@@ -245,7 +293,7 @@ async function fetchDay(d,silent){
     try{
       const j=await api('all/summary?event='+ev)||{};
       const l=j.header?.league;
-      if(l?.name)LG.set(lid,{name:l.name,logo:l.logos?.[0]?.href||'',region:regionOf(l.slug)});
+      if(l?.name)LG.set(lid,{name:l.name,logo:l.logos?.[0]?.href||'',region:regionOf(l.slug),slug:l.slug});
     }catch(err){}
   });
   try{localStorage.setItem('fm-leagues',JSON.stringify([...LG]))}catch(e){}
@@ -311,7 +359,7 @@ function render(){
   $('sLive').textContent=all.filter(m=>m.state==='in').length;
   $('sComp').textContent=new Set(all.map(m=>m.league)).size;
   const label=+day===+today()?'hoy':day.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'});
-  $('title').textContent='Partidos de fútbol en el mundo, '+label;
+  if(st.view==='matches')$('title').textContent='Partidos de fútbol en el mundo, '+label;
   // horas
   const cnt=Array(24).fill(0);all.forEach(m=>cnt[m.start.getHours()]++);
   const mx=Math.max(1,...cnt),nowH=+day===+today()?new Date().getHours():-1;
@@ -319,7 +367,7 @@ function render(){
   $('hcap').textContent=st.hour===null?'Partidos que empiezan en cada hora · toca una barra para filtrar':`Mostrando solo las ${pad(st.hour)}:00 · toca otra vez para quitar el filtro`;
   // lista
   if(!$('status').textContent.startsWith('No se ha'))$('status').textContent=all.length?`${list.length} de ${all.length} partidos`:'';
-  if(!list.length){$('out').innerHTML=`<div class="empty">${all.length?'Ningún partido con esos filtros.':'No hay partidos registrados para este día.'}</div>`;return}
+  if(!list.length){$('out').innerHTML=`<div class="empty">${all.length?(st.q?'Ningún partido de «'+esc(st.q)+'» este día con esos filtros. Prueba otro día.':'Ningún partido con esos filtros.'):'No hay partidos registrados para este día.'}</div>`;return}
   const groups=new Map();
   for(const m of list){
     const k=st.group==='league'?m.league:pad(m.start.getHours())+':00';
@@ -350,7 +398,124 @@ $('q').addEventListener('input',e=>{st.q=e.target.value;render()});
 $('region').addEventListener('change',e=>{st.region=e.target.value;save();render()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&+day===+today())fetchDay(day,true)});
 
+// ---------- Pestaña Equipos ----------
+// Solo ligas nacionales (esp.1, eng.2, usa.nwsl…): las copas y torneos internacionales repetirían equipos
+const TLEAGUES=LEAGUES.filter(([s])=>/^[a-z]{3}\.(\d|w\.1|nwsl)$/.test(s));
+const ZORDER=regions.filter(r=>r!=='all');
+const coll=new Intl.Collator('es',{sensitivity:'base',numeric:true}).compare;
+const SORTS={name:'Nombre (A–Z)',namez:'Nombre (Z–A)',league:'Liga',zone:'Zona',points:'Puntos'};
+const TEAMS_TTL=12*3600e3; // las clasificaciones se guardan 12 h en localStorage (fm-teams)
+let teams=null,tBusy=false;
+
+$('tsort').innerHTML=Object.entries(SORTS).map(([k,v])=>`<option value="${k}">Ordenar: ${v}</option>`).join('');
+$('tsort').value=SORTS[ts.sort]?ts.sort:'name';
+const tzones=[...new Set(TLEAGUES.map(l=>l[1]==='America'?'América':l[1]))];
+$('tregion').innerHTML='<option value="all">Todas las zonas</option>'+tzones.map(z=>`<option>${z}</option>`).join('');
+$('tregion').value=tzones.includes(ts.region)?ts.region:'all';ts.region=$('tregion').value;
+
+const leagueLogo=slug=>{for(const v of LG.values())if(v.slug===slug&&v.logo)return v.logo;return ''};
+
+async function loadTeams(force){
+  if(tBusy)return;
+  if(!teams&&!force){try{const c=JSON.parse(localStorage.getItem('fm-teams')||'null');if(c&&Date.now()-c.t<TEAMS_TTL&&c.v?.length)teams=c.v}catch(e){}}
+  if(teams&&!force){renderTeams();return}
+  tBusy=true;
+  $('tload').style.display='block';$('tloadbar').style.width='0';
+  $('tstatus').textContent=`Cargando los equipos de ${TLEAGUES.length} ligas…`;
+  const out=[];let done=0;
+  await pool(TLEAGUES,8,async([slug,reg])=>{
+    try{
+      const j=await api(slug+'/standings',STD);
+      const kids=j?.children||[];
+      for(const ch of kids)for(const e of ch.standings?.entries||[]){
+        const t=e.team||{},s={};
+        for(const x of e.stats||[])s[x.name]=x.value;
+        out.push({n:t.displayName||t.name||'?',l:t.logos?.[0]?.href||'',lg:j.name||slug,slug,
+          z:reg==='America'?'América':reg,grp:kids.length>1?ch.name||'':'',
+          rank:Number.isFinite(s.rank)?s.rank:null,pts:Number.isFinite(s.points)?s.points:null,pj:Number.isFinite(s.gamesPlayed)?s.gamesPlayed:null});
+      }
+    }catch(err){}
+    done++;$('tloadbar').style.width=(done/TLEAGUES.length*100)+'%';
+  });
+  tBusy=false;$('tload').style.display='none';
+  if(!out.length){
+    $('tstatus').textContent='No se han podido cargar los equipos de ESPN. Comprueba la conexión o vuelve a intentarlo más tarde.';
+    $('tout').innerHTML='';return;
+  }
+  teams=out;
+  try{localStorage.setItem('fm-teams',JSON.stringify({t:Date.now(),v:out}))}catch(e){}
+  renderTeams();
+}
+
+function trow(t,showLeague){
+  const img=t.l?`<img src="${esc(t.l)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">`:'<span></span>';
+  const meta=[showLeague?t.lg:'',t.grp,showLeague?t.z:''].filter(Boolean).map(esc).join(' · ');
+  return `<button class="tr" data-n="${esc(t.n)}" title="Ver los partidos de ${esc(t.n)}"><span class="pos">${t.rank??''}</span>${img}
+   <span><span class="n">${esc(t.n)}</span>${meta?`<span class="meta">${meta}</span>`:''}</span>
+   <span class="pts">${t.pts??'–'}<small>pts${t.pj!=null?' · '+t.pj+' PJ':''}</small></span></button>`;
+}
+
+function renderTeams(){
+  if(!teams)return;
+  // la lista de ligas depende de la zona elegida
+  const inZone=teams.filter(t=>ts.region==='all'||t.z===ts.region);
+  const lgs=[...new Set(inZone.map(t=>t.lg))].sort(coll);
+  if(ts.league!=='all'&&!lgs.includes(ts.league))ts.league='all';
+  $('tleague').innerHTML='<option value="all">Todas las ligas</option>'+lgs.map(l=>`<option>${esc(l)}</option>`).join('');
+  $('tleague').value=ts.league;
+  const q=ts.q.trim().toLowerCase();
+  const list=inZone.filter(t=>(ts.league==='all'||t.lg===ts.league)&&(!q||(t.n+' '+t.lg).toLowerCase().includes(q)));
+  $('tTot').textContent=list.length;
+  $('tLg').textContent=new Set(list.map(t=>t.lg)).size;
+  $('tZn').textContent=new Set(list.map(t=>t.z)).size;
+  $('tstatus').textContent=`${list.length} de ${teams.length} equipos · la posición y los puntos son de su liga`;
+  if(!list.length){$('tout').innerHTML='<div class="empty">Ningún equipo con esos filtros.</div>';return}
+  const byName=(a,b)=>coll(a.n,b.n);
+  const byRank=(a,b)=>coll(a.grp,b.grp)||(a.rank??999)-(b.rank??999)||byName(a,b);
+  const zIx=z=>{const i=ZORDER.indexOf(z);return i<0?99:i};
+  // Por liga o por zona: bloques con cabecera; el resto, una sola lista
+  if(ts.sort==='league'||ts.sort==='zone'){
+    const byLeague=ts.sort==='league',groups=new Map();
+    for(const t of list){const k=byLeague?t.lg:t.z;if(!groups.has(k))groups.set(k,{z:t.z,slug:t.slug,items:[]});groups.get(k).items.push(t)}
+    const arr=[...groups.entries()].sort((a,b)=>byLeague?zIx(a[1].z)-zIx(b[1].z)||coll(a[0],b[0]):zIx(a[0])-zIx(b[0]));
+    $('tout').innerHTML=arr.map(([k,g])=>{
+      g.items.sort(byLeague?byRank:byName);
+      const logo=byLeague?leagueLogo(g.slug):'';
+      return `<section class="grp"><h2>${logo?`<img src="${esc(logo)}" alt="" loading="lazy" onerror="this.remove()">`:''}${esc(k)} <small>${g.items.length} equipos${byLeague?' · '+esc(g.z):''}</small></h2><div class="list">${g.items.map(t=>trow(t,!byLeague)).join('')}</div></section>`;
+    }).join('');
+  }else{
+    const s=[...list].sort(ts.sort==='namez'?(a,b)=>byName(b,a):ts.sort==='points'?(a,b)=>(b.pts??-1)-(a.pts??-1)||byName(a,b):byName);
+    $('tout').innerHTML=`<div class="list">${s.map(t=>trow(t,true)).join('')}</div>`;
+  }
+}
+
+function setView(v){
+  st.view=v;save();
+  const teamsView=v==='teams';
+  for(const id of ['days','hoursSec','mbar','mmain','mstats'])$(id).hidden=teamsView;
+  for(const id of ['tbar','tmain','tstats'])$(id).hidden=!teamsView;
+  $('tabs').querySelectorAll('button').forEach(b=>{const on=b.dataset.v===v;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
+  if(teamsView){
+    $('title').textContent='Equipos de fútbol del mundo';
+    $('tzline').textContent='Clasificación de las ligas que cubre ESPN · toca un equipo para ver sus partidos';
+    loadTeams();
+  }else{
+    $('tzline').textContent='Horas en tu zona horaria ('+TZ+')';
+    render();
+  }
+}
+
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.dataset.v!==st.view)setView(b.dataset.v)});
+$('tq').addEventListener('input',e=>{ts.q=e.target.value;renderTeams()});
+$('tregion').addEventListener('change',e=>{ts.region=e.target.value;save();renderTeams()});
+$('tleague').addEventListener('change',e=>{ts.league=e.target.value;renderTeams()});
+$('tsort').addEventListener('change',e=>{ts.sort=e.target.value;save();renderTeams()});
+// Un clic en un equipo abre la pestaña Partidos buscando ese equipo
+$('tout').addEventListener('click',e=>{const b=e.target.closest('.tr');if(!b)return;
+  st.q=b.dataset.n;$('q').value=st.q;st.hour=null;setView('matches');scrollTo({top:0})});
+
 drawDays();fetchDay(day);
+if(st.view==='teams')setView('teams');
 }
 </script>
 </body>

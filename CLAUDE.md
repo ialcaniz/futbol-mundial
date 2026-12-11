@@ -8,13 +8,15 @@ Web de un solo archivo (`futbol-mundial.html`, en GitHub Pages como `index.html`
 - Filtros por estado (todos / en directo / próximos / finalizados), por zona (Europa, América, Asia y Oceanía, África, Mundial, Otras) y buscador de equipo o competición.
 - Agrupación por competición o por hora. Muestra marcador, minuto en directo, estadio y TV.
 - Autorrefresco cada 60 s si hay partidos en juego (cada 5 min si es hoy y no hay ninguno).
-- Guarda la agrupación y la zona en localStorage (`fm-prefs`) y los nombres de liga en caché (`fm-leagues`).
+- Pestañas **Partidos** / **Equipos**. Equipos lista los de cada liga nacional (`TLEAGUES`: slugs `xxx.N`, `xxx.w.1`, `usa.nwsl`; sin copas ni torneos internacionales) con posición, puntos y PJ; filtros por zona, liga y buscador; orden por nombre A–Z / Z–A, liga (con su clasificación), zona o puntos. Tocar un equipo abre Partidos buscando ese nombre.
+- Guarda pestaña, agrupación, zona y orden de equipos en localStorage (`fm-prefs`), los nombres de liga en caché (`fm-leagues`) y los equipos 12 h (`fm-teams`).
 
 ## Datos: API pública de ESPN (sin clave, con CORS)
 - Servidor principal: `https://site.web.api.espn.com/apis/site/v2/sports/soccer/`. Respaldo: `https://site.api.espn.com/...`, que en Brave y en algunas redes devuelve 403 "Access Denied". La función `api()` prueba uno y luego el otro.
 - `all/scoreboard?dates=YYYYMMDD&limit=1000` es el listado global. `{slug}/scoreboard?dates=YYYYMMDD` devuelve una liga (esp.1, eng.1, uefa.champions…).
 - La API no admite rangos de fechas (`dates=A-B` da 400). Por eso se piden D-1, D y D+1 por separado y se filtra por la fecha local.
 - El listado global no trae el nombre de la liga, solo su id dentro de `event.uid` (`l:740`). Los nombres salen de `leagues[0]` en las consultas por liga. Para los ids desconocidos se llama a `all/summary?event={id}` y se lee `header.league` (name, slug).
+- Equipos: `{slug}/teams` NO admite CORS (falla en el navegador). Se usa la clasificación `https://site.web.api.espn.com/apis/v2/sports/soccer/{slug}/standings` (ruta `/apis/v2`, no `/apis/site/v2`): `children[].standings.entries[]` con `team` (displayName, logos) y `stats` (rank, points, gamesPlayed). Varias `children` = conferencias o grupos (MLS, Argentina…). Ligas fuera de temporada (p. ej. irl.1, egy.1, kor.1) pueden no devolver nada; en fases finales (col.1) solo salen los clasificados.
 - La zona se deduce del prefijo del slug (esp, eng, mex, uefa, fifa…) con el objeto `ZONES`.
 
 ## Limitaciones
