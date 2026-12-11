@@ -214,6 +214,7 @@ footer a{color:inherit}
 .lt .tl{text-align:left}
 .lt .dt{text-align:left;white-space:nowrap}
 .lt tr.old td{opacity:.5}
+.lt .cmp{display:block;font-size:11px;color:var(--mute);font-weight:400}
 .lt td.tl{width:100%;max-width:0}
 .lt .tn{display:flex;align-items:center;gap:8px}
 .lt .tn img{width:24px;height:24px;object-fit:contain;flex:none}
@@ -823,9 +824,24 @@ async function loadCal(){
     }else if(cal.kind==='player'){
       // datos, estadísticas por competición, noticias y partido a partido
       const id=encodeURIComponent(cal.id);
-      const [a,o,g]=await Promise.all([api(`athletes/${id}`,V3),api(`athletes/${id}/overview`,V3).catch(()=>null),api(`athletes/${id}/gamelog`,V3).catch(()=>null)]);
+      const [a,o]=await Promise.all([api(`athletes/${id}`,V3),api(`athletes/${id}/overview`,V3).catch(()=>null)]);
       if(!a)ok=false;
-      cal.player={a:a?.athlete||{},o,g};
+      // partido a partido de cada competición de la temporada (el gamelog va por liga: ?league=slug&season=año)
+      const {ssn,cur}=seasonSplits(a?.athlete,o);
+      const yr=ssn.slice(0,4),seen=new Set(),games=[];
+      const logs=await Promise.all([...new Set(cur.map(r=>r.leagueSlug).filter(Boolean))].map(lg=>
+        api(`athletes/${id}/gamelog?league=${encodeURIComponent(lg)}${yr?'&season='+yr:''}`,V3).catch(()=>null)));
+      for(const g of logs){
+        if(!g)continue;
+        const per=new Map();for(const t of g.seasonTypes||[])for(const c of t.categories||[])for(const e of c.events||[])per.set(e.eventId,e.stats);
+        for(const e of Object.values(g.events||{})){
+          if(seen.has(e.id))continue;seen.add(e.id);
+          const v=per.get(e.id),st3={};(g.names||[]).forEach((k,i)=>{st3[k]=v?v[i]:null});
+          games.push({...e,st:st3});
+        }
+      }
+      games.sort((x,y)=>new Date(y.gameDate)-new Date(x.gameDate));
+      cal.player={a:a?.athlete||{},o,games};
     }else{
       // la API admite el mes entero (YYYYMM), no rangos de días
       const d=cal.month,j=await api(`${cal.slug}/scoreboard?limit=500&dates=${d.getFullYear()}${pad(d.getMonth()+1)}`);
@@ -1033,9 +1049,20 @@ function openPlayer(id,name){
   setView('cal');scrollTo({top:0});loadCal();
 }
 
+// Temporada actual del jugador: sale del resumen de su liga («2026-27 LALIGA Stats» → «2026-27»). Solo cuentan los splits de esa
+// temporada (ESPN también devuelve el Mundial, amistosos y torneos de verano del año anterior). Si aún no tiene datos
+// (p. ej. la MLS 2027 en diciembre), se usa la más reciente que haya.
+function seasonSplits(a,o){
+  const rows=o?.statistics?.splits||[];
+  const tagOf=x=>String(x||'').match(/^\d{4}(-\d{2})?(?= )/)?.[0]||'';
+  const tags=rows.map(r=>tagOf(r.displayName)).filter(Boolean),pref=tagOf(a?.statsSummary?.displayName);
+  const ssn=tags.includes(pref)?pref:[...tags].sort().at(-1)||pref;
+  const isCur=r=>!ssn||tagOf(r.displayName)===ssn;
+  return {ssn,rows,cur:rows.some(isCur)?rows.filter(isCur):rows};
+}
 function renderPlayerPage(){
   $('cstatus').textContent='';
-  const {a,o,g}=cal.player||{},T=a?.team||{},v=x=>x??'–';
+  const {a,o,games=[]}=cal.player||{},T=a?.team||{},v=x=>x??'–';
   if(!a?.id){$('cout').innerHTML='<div class="empty">ESPN no tiene datos de este jugador.</div>';return}
   const tLogo=teamLogo(T.id,T.logos?.[0]?.href);
   const espn=(a.links||[]).find(l=>l.rel?.includes('playercard'))?.href||'';
@@ -1059,11 +1086,7 @@ function renderPlayerPage(){
     // La temporada actual sale del resumen de su liga («2026-27 LALIGA Stats» → «2026-27»). El total solo suma esa temporada:
     // ESPN también devuelve el Mundial, amistosos y torneos de verano del año anterior, que no son de esta temporada.
     // Si esa temporada aún no tiene datos (p. ej. la MLS 2027 en diciembre), se usa la más reciente que haya.
-    const tagOf=x=>String(x||'').match(/^\d{4}(-\d{2})?(?= )/)?.[0]||'';
-    const tags=rows.map(r=>tagOf(r.displayName)).filter(Boolean),pref=tagOf(a.statsSummary?.displayName);
-    const ssn=tags.includes(pref)?pref:tags.sort().at(-1)||'';
-    const isCur=r=>!ssn||tagOf(r.displayName)===ssn;
-    const cur=rows.some(isCur)?rows.filter(isCur):rows;
+    const {ssn,cur}=seasonSplits(a,o);
     const tot=k=>cur.reduce((s,r)=>s+(val(r,k)||0),0);
     const tiles=[['Titular',tot('starts')],['Goles',tot('totalGoals')],['Asistencias',tot('goalAssists')],['Tiros',tot('totalShots')],['A puerta',tot('shotsOnTarget')],
       ['Faltas cometidas',tot('foulsCommitted')],['Faltas recibidas',tot('foulsSuffered')],['Fueras de juego',tot('offsides')],['Amarillas',tot('yellowCards')],['Rojas',tot('redCards')]];
@@ -1075,27 +1098,24 @@ function renderPlayerPage(){
       </table></div></div></section>`;
   }
 
-  // partido a partido (registro de la competición principal)
-  const evs=g?.events||{},gn=g?.names||[];
-  const per=new Map();for(const st2 of g?.seasonTypes||[])for(const c of st2.categories||[])for(const e of c.events||[])per.set(e.eventId,e.stats);
-  const games=Object.values(evs).sort((x,y)=>new Date(y.gameDate)-new Date(x.gameDate));
+  // partido a partido de todas las competiciones de la temporada
   if(games.length){
-    const gi=k=>gn.indexOf(k),gv=(id,k)=>{const s=per.get(id);return s&&gi(k)>=0?s[gi(k)]:'–'};
-    const comp=g.seasonTypes?.[0]?.displayName||'';
-    h+=`<section class="fsec"><div class="fhead"><h3>Partido a partido <small>${esc(comp)}</small></h3></div>
+    const gv=(e,k)=>e.st?.[k]??'–';
+    const gl=games.reduce((t,e)=>t+(+e.st?.totalGoals||0),0),as=games.reduce((t,e)=>t+(+e.st?.goalAssists||0),0);
+    h+=`<section class="fsec"><div class="fhead"><h3>Partido a partido <small>todas las competiciones · ${games.length} partidos · ${gl} goles · ${as} asistencias</small></h3></div>
       <div class="card lt"><div class="tw"><table><tr><th class="dt">Fecha</th><th class="tl">Rival</th><th>Res.</th><th title="Goles">G</th><th title="Asistencias">A</th><th class="o" title="Tiros">Tiros</th><th class="o" title="Tarjetas amarillas">TA</th></tr>
       ${games.map(e=>{const r=RES1[e.gameResult]||'';const d=new Date(e.gameDate);
         return `<tr${e.opponent?.id?` data-id="${esc(e.opponent.id)}" data-n="${esc(e.opponent.displayName||'')}" data-l="${esc(e.opponent.logo||'')}" title="Ver la ficha de ${esc(e.opponent.displayName||'')}"`:''}>
         <td class="dt ps">${d.toLocaleDateString('es-ES',{day:'numeric',month:'short'})}</td>
-        <td class="tl"><span class="tn">${imgTag(e.opponent?.logo)}<span>${e.atVs==='@'?'en ':'vs '}${esc(e.opponent?.displayName||'?')}</span></span></td>
-        <td><span class="res ${r}">${esc(myScore(e))}</span></td><td>${gv(e.id,'totalGoals')}</td><td>${gv(e.id,'goalAssists')}</td><td class="o">${gv(e.id,'totalShots')}</td><td class="o">${gv(e.id,'yellowCards')}</td></tr>`}).join('')}
+        <td class="tl"><span class="tn">${imgTag(e.opponent?.logo)}<span>${e.atVs==='@'?'en ':'vs '}${esc(e.opponent?.displayName||'?')}<small class="cmp">${esc(e.leagueShortName||e.leagueName||'')}</small></span></span></td>
+        <td><span class="res ${r}">${esc(myScore(e))}</span></td><td>${gv(e,'totalGoals')}</td><td>${gv(e,'goalAssists')}</td><td class="o">${gv(e,'totalShots')}</td><td class="o">${gv(e,'yellowCards')}</td></tr>`}).join('')}
       </table></div></div></section>`;
   }
 
   // noticias de ESPN
   const news=(o?.news||[]).filter(n=>/^https:\/\/www\.espn\.com\//.test(n.links?.web?.href||'')).slice(0,4);
   if(news.length)h+=`<section class="fsec"><div class="fhead"><h3>Noticias <small>ESPN, en inglés</small></h3></div><div class="news">${news.map(n=>`<a href="${esc(n.links.web.href)}" target="_blank" rel="noopener">${n.images?.[0]?.url?`<img src="${esc(n.images[0].url)}" alt="" loading="lazy">`:''}<span><b>${esc(n.headline)}</b><small>${n.published?new Date(n.published).toLocaleDateString('es-ES',{day:'numeric',month:'long'}):''}</small></span></a>`).join('')}</div></section>`;
-  if(!rows.length&&!games.length)h+='<div class="empty">ESPN todavía no tiene estadísticas de este jugador esta temporada.</div>';
+  if(!(o?.statistics?.splits||[]).length&&!games.length)h+='<div class="empty">ESPN todavía no tiene estadísticas de este jugador esta temporada.</div>';
   $('cout').innerHTML=h;
 }
 
