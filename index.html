@@ -39,6 +39,9 @@ header h1{font-size:clamp(34px,6vw,52px);font-weight:800}
 /* Pestañas Partidos / Equipos */
 .tabs{display:flex;gap:4px;margin-bottom:10px;border-bottom:1px solid rgba(255,255,255,.18)}
 .tabs button{min-height:44px;padding:0 18px;border:0;border-bottom:3px solid transparent;margin-bottom:-1px;background:none;color:#cfe6d6;font:600 19px "Barlow Condensed",sans-serif;letter-spacing:.03em;text-transform:uppercase;cursor:pointer}
+.tabs{overflow-x:auto;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:none;white-space:nowrap}
+@media(max-width:600px){.tabs{gap:0}.tabs button{padding:0 6px;font-size:16px;letter-spacing:0}}
 .tabs button:hover{color:#fff}
 .tabs button.on{color:#fff;border-bottom-color:var(--acc)}
 </style>
@@ -58,6 +61,11 @@ header h1{font-size:clamp(34px,6vw,52px);font-weight:800}
       <div class="stat l"><b id="tLg">–</b><span>ligas</span></div>
       <div class="stat"><b id="tZn">–</b><span>zonas</span></div>
     </div>
+    <div class="stats" id="sstats" hidden>
+      <div class="stat l"><b id="sTop">–</b><span id="sTopL">máximo</span></div>
+      <div class="stat"><b id="sGoals">–</b><span>goles</span></div>
+      <div class="stat"><b id="sWith">–</b><span>jugadores</span></div>
+    </div>
     <div class="stats" id="pstats" hidden>
       <div class="stat"><b id="pTot">–</b><span>jugadores</span></div>
       <div class="stat l"><b id="pGoals">–</b><span>goles</span></div>
@@ -74,6 +82,7 @@ header h1{font-size:clamp(34px,6vw,52px);font-weight:800}
     <button data-v="teams" aria-pressed="false">Equipos</button>
     <button data-v="leagues" aria-pressed="false">Ligas</button>
     <button data-v="players" aria-pressed="false">Jugadores</button>
+    <button data-v="scorers" aria-pressed="false">Goleadores</button>
   </nav>
   <div class="wrap days" id="days"></div>
 </header>
@@ -301,6 +310,27 @@ footer a{color:inherit}
 @media(max-width:600px){.hero{gap:14px;padding:14px}.hero>img{width:72px;height:72px}.hero .ph{width:84px}.hero .ph>img:first-child{width:84px;height:105px}.hero .ph .bdg{top:78px;width:32px;height:32px}.tiles{grid-template-columns:repeat(3,1fr)}.tile b{font-size:26px}}
 </style>
 <style>
+/* Pestaña Goleadores */
+#sbar select{flex:1 1 150px}
+.sr{display:grid;grid-template-columns:34px 32px minmax(0,1fr) auto auto;gap:12px;align-items:center;width:100%;padding:10px 14px;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.sr:first-child{border-top:0}
+.sr:hover{background:light-dark(#eef3ed,#1a2a21)}
+.sr .rk{font:800 20px "Barlow Condensed",sans-serif;color:var(--mute);text-align:center}
+.sr.p1 .rk{color:#c9a227}.sr.p2 .rk{color:#9aa3ab}.sr.p3 .rk{color:#b87333}
+.sr.p1 .rk,.sr.p2 .rk,.sr.p3 .rk{font-size:24px}
+.sr>img{width:32px;height:32px;object-fit:contain}
+.sr .who{min-width:0}
+.sr .n{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sr .meta{display:block;margin-top:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sr .bar{display:block;height:5px;margin-top:6px;border-radius:3px;background:light-dark(#e6ebe4,#1d2b23);overflow:hidden}
+.sr .bar i{display:block;height:100%;background:var(--pitch);border-radius:3px}
+.sr .big{text-align:center;min-width:52px}
+.sr .big b{display:block;font:800 28px/1 "Barlow Condensed",sans-serif}
+.sr .big small{font-size:11px;color:var(--mute)}
+.sr .sub{font-size:12px;color:var(--mute);white-space:nowrap;min-width:110px;text-align:right}
+.sl{margin-bottom:14px}.sl h3{display:flex;align-items:center;gap:8px;font:700 18px "Barlow Condensed",sans-serif;margin:16px 0 6px}
+.sl h3 img{width:24px;height:24px;object-fit:contain}.sl h3 small{font:400 12px Barlow,sans-serif;color:var(--mute)}
+@media(max-width:600px){.sr{grid-template-columns:26px 26px minmax(0,1fr) auto;gap:8px;padding:10px 12px}.sr>img{width:26px;height:26px}.sr .sub{display:none}.sr .big b{font-size:24px}}
 /* Pestaña Jugadores */
 .pr{display:grid;grid-template-columns:30px 30px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;padding:10px 14px;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .pr:first-child{border-top:0}
@@ -339,6 +369,24 @@ footer a{color:inherit}
     <select id="psort" aria-label="Ordenar jugadores"></select>
   </div>
 </div>
+<div class="bar" id="sbar" hidden>
+  <div class="wrap">
+    <input id="sq" type="search" placeholder="Buscar jugador, equipo o país" aria-label="Buscar goleador">
+    <select id="stype" aria-label="Tipo de ranking"></select>
+    <select id="smode" aria-label="Vista"></select>
+    <select id="sleague" aria-label="Liga"></select>
+    <select id="steam" aria-label="Equipo"></select>
+    <select id="snat" aria-label="País"></select>
+    <select id="sage" aria-label="Edad"></select>
+    <select id="spos" aria-label="Posición"></select>
+  </div>
+</div>
+<main class="wrap" id="smain" hidden>
+  <div id="sstatus" class="msg"></div>
+  <div class="load" id="sload" style="display:none"><i id="sloadbar"></i></div>
+  <div id="sout"></div>
+</main>
+
 <main class="wrap" id="pmain" hidden>
   <div id="pstatus" class="msg"></div>
   <div class="load" id="pload" style="display:none"><i id="ploadbar"></i></div>
@@ -415,7 +463,7 @@ const st={view:'matches',state:'all',group:'league',q:'',region:'all',league:'',
 const ts={q:'',region:'all',league:'all',sort:'name'};
 // Estado de la pestaña Ligas (open = slug de la competición desplegada)
 const ls={q:'',region:'all',kind:'all',sort:'zone',open:null};
-try{const s=JSON.parse(localStorage.getItem('fm-prefs')||'{}');Object.assign(st,{view:['teams','leagues','players'].includes(s.view)?s.view:'matches',group:s.group||'league',region:s.region||'all',league:s.league&&s.league!=='all'?s.league:''});
+try{const s=JSON.parse(localStorage.getItem('fm-prefs')||'{}');Object.assign(st,{view:['teams','leagues','players','scorers'].includes(s.view)?s.view:'matches',group:s.group||'league',region:s.region||'all',league:s.league&&s.league!=='all'?s.league:''});
   Object.assign(ts,{region:s.tregion||'all',sort:s.tsort||'name'});
   Object.assign(ls,{region:s.lregion||'all',kind:s.lkind||'all',sort:s.lsort||'zone'})}catch(e){}
 const save=()=>{try{const o=JSON.parse(localStorage.getItem('fm-prefs')||'{}');localStorage.setItem('fm-prefs',JSON.stringify({...o,view:st.view,group:st.group,region:st.region,league:st.league,tregion:ts.region,tsort:ts.sort,lregion:ls.region,lkind:ls.kind,lsort:ls.sort}))}catch(e){}};
@@ -694,7 +742,7 @@ async function loadStd(force){
   setStd(out);renderView();
 }
 
-function renderView(){if(st.view==='teams')renderTeams();else if(st.view==='leagues')renderLeagues();else if(st.view==='players')renderPlayers()}
+function renderView(){if(st.view==='teams')renderTeams();else if(st.view==='leagues')renderLeagues();else if(st.view==='players')renderPlayers();else if(st.view==='scorers')renderScorers()}
 
 // --- Equipos ---
 function trow(t,showLeague){
@@ -1193,18 +1241,21 @@ async function fetchLeague(slug,prog){
 }
 
 // Carga en orden las ligas que faltan de la selección actual (una tarea a la vez)
+// Jugadores y Goleadores comparten los datos: la carga sigue la selección de la pestaña visible
+const curPlKey=()=>st.view==='scorers'?ss.league:ps.league;
+const renderPl=()=>{if(st.view==='players')renderPlayers();else if(st.view==='scorers')renderScorers()};
 async function loadMissing(key,slugs){
   if(plJob)return;
   plJob={key,done:0,total:slugs.length,name:''};
-  const bar=f=>{$('ploadbar').style.width=((plJob.done+f)/plJob.total*100)+'%'};
+  const bar=f=>{const w=((plJob.done+f)/plJob.total*100)+'%';$('ploadbar').style.width=w;$('sloadbar').style.width=w};
   for(const s of slugs){
-    if(ps.league!==key)break; // se eligió otra liga: se deja para luego
+    if(curPlKey()!==key)break; // se eligió otra liga u otra pestaña: se deja para luego
     plJob.name=lgName(s);
-    if(!plData.has(s)){if(st.view==='players')renderPlayers();await fetchLeague(s,bar)}
+    if(!plData.has(s)){renderPl();await fetchLeague(s,bar)}
     plJob.done++;
   }
   plJob=null;
-  if(st.view==='players')renderPlayers();
+  renderPl();
 }
 
 function renderPlayers(){
@@ -1263,8 +1314,103 @@ $('pout').addEventListener('click',e=>{
   const b=e.target.closest('.pr');if(b)openPlayer(b.dataset.pid,b.dataset.pn);
 });
 
+// ---------- Pestaña Goleadores ----------
+// Usa las mismas plantillas que Jugadores (plData / fm-pl2): goles y asistencias en la liga de cada jugador.
+const ss={q:'',league:'all',team:'all',nat:'all',age:'all',pos:'all',type:'g',mode:'rank',shown:100};
+try{const s=JSON.parse(localStorage.getItem('fm-prefs')||'{}');if(s.sleague)ss.league=s.sleague;if(s.stype)ss.type=s.stype;if(s.smode)ss.mode=s.smode}catch(e){}
+const STYPES={g:'Goles',a:'Asistencias',ga:'Goles + asistencias',gpm:'Goles por partido (mín. 5 PJ)'};
+ss.type=fillSel('stype',Object.entries(STYPES).map(([k,v])=>[k,'Ranking: '+v]),ss.type);
+ss.mode=fillSel('smode',[['rank','Ver: clasificación'],['lead','Ver: el mejor de cada liga']],ss.mode);
+fillSel('sage',[['all','Todas las edades'],['u21','Sub-21'],['u23','Sub-23'],['2529','25 a 29 años'],['30','30 o más']],'all');
+fillSel('spos',[['all','Todas las posiciones'],...Object.entries(POS)],'all');
+let ssTeamsKey='';const n0g=x=>x??-1;
+const saveSs=()=>{try{const s=JSON.parse(localStorage.getItem('fm-prefs')||'{}');Object.assign(s,{sleague:ss.league,stype:ss.type,smode:ss.mode});localStorage.setItem('fm-prefs',JSON.stringify(s))}catch(e){}};
+const AGES={u21:x=>x!=null&&x<=21,u23:x=>x!=null&&x<=23,'2529':x=>x>=25&&x<=29,'30':x=>x>=30};
+// valor del ranking elegido (null = no entra)
+const sVal=p=>ss.type==='g'?p.g:ss.type==='a'?p.a:ss.type==='ga'?(p.g==null&&p.a==null?null:(p.g||0)+(p.a||0)):(p.app>=5&&p.g!=null?Math.round(p.g/p.app*100)/100:null);
+const fmtV=v=>ss.type==='gpm'?v.toLocaleString('es-ES',{minimumFractionDigits:2}):v;
+
+function renderScorers(){
+  if(!stds)return;
+  const lgs=plLeagues(),zs=[...new Set(lgs.map(l=>l.z))];
+  const opts=[['all','Todas las ligas'],...zs.map(z=>['z:'+z,'Todas las ligas · '+z]),...lgs.map(l=>[l.slug,l.name+' · '+l.z])];
+  if(!opts.some(o=>o[0]===ss.league))ss.league='all';
+  if($('sleague').options.length!==opts.length)$('sleague').innerHTML=opts.map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join('');
+  $('sleague').value=ss.league;
+  const multi=ss.league==='all'||ss.league.startsWith('z:');
+  const sl=multi?lgs.filter(l=>ss.league==='all'||'z:'+l.z===ss.league).map(l=>l.slug):[ss.league];
+  const miss=sl.filter(s=>!plData.has(s));
+  if(miss.length&&!plJob)loadMissing(ss.league,miss);
+  const loading=!!plJob&&plJob.key===ss.league;
+  $('sload').style.display=loading?'block':'none';
+  const all=sl.flatMap(s=>plData.get(s)||[]);
+
+  // equipos y países de la selección
+  const tk=ss.league+'|'+all.length;
+  if(tk!==ssTeamsKey){
+    ssTeamsKey=tk;
+    const tm=[...new Map(all.map(p=>[p.tid,[p.tid,p.tn+(multi?' · '+lgName(p.lg):'')]])).values()].sort((a,b)=>coll(a[1],b[1]));
+    if(ss.team!=='all'&&!tm.some(t=>t[0]===ss.team))ss.team='all';
+    $('steam').innerHTML=[['all',`Todos los equipos (${tm.length})`],...tm].map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join('');
+    $('steam').value=ss.team;
+    const cnt=new Map();for(const p of all)if(p.cn)cnt.set(p.cn,(cnt.get(p.cn)||0)+1);
+    const ns=[...cnt].sort((a,b)=>coll(a[0],b[0]));
+    if(ss.nat!=='all'&&!cnt.has(ss.nat))ss.nat='all';
+    $('snat').innerHTML=[['all',`Todos los países (${ns.length})`],...ns.map(([c,n])=>[c,`${c} (${n})`])].map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join('');
+    $('snat').value=ss.nat;
+  }
+  const prog=loading?`Cargando ${plJob.name} (${plJob.done+1} de ${plJob.total} ligas)… · `:'';
+  if(!all.length){
+    $('sTop').textContent=$('sGoals').textContent=$('sWith').textContent='–';$('sout').innerHTML='';
+    $('sstatus').textContent=loading?prog.replace(/ · $/,''):miss.length?'Cargando…':'No se han podido cargar las plantillas de ESPN. Vuelve a intentarlo en un momento.';
+    return;
+  }
+  const q=norm(ss.q.trim()),ag=AGES[ss.age];
+  const list=all.filter(p=>(ss.team==='all'||p.tid===ss.team)&&(ss.nat==='all'||p.cn===ss.nat)&&(ss.pos==='all'||p.pos===ss.pos)&&(!ag||ag(p.age))
+    &&(!q||norm(p.n+' '+p.tn+' '+p.cn).includes(q))).map(p=>({...p,v:sVal(p)})).filter(p=>p.v>0);
+  list.sort((a,b)=>b.v-a.v||(ss.type==='a'?n0g(b.g)-n0g(a.g):n0g(b.a)-n0g(a.a))||n0g(a.app)-n0g(b.app)||coll(a.n,b.n));
+  $('sGoals').textContent=list.reduce((t,p)=>t+(p.g||0),0).toLocaleString('es-ES');
+  $('sWith').textContent=list.length.toLocaleString('es-ES');
+  $('sTop').textContent=list[0]?fmtV(list[0].v):'–';
+  $('sTopL').textContent=(ss.type==='gpm'?'mejor media':'máximo')+' · '+STYPES[ss.type].replace(/ \(.*/,'').toLowerCase();
+  if(!list.length){$('sstatus').textContent=prog+'Ningún jugador con esos filtros.';$('sout').innerHTML='<div class="empty">Ningún jugador con esos filtros.</div>';return}
+
+  const lab=STYPES[ss.type].replace(/ \(.*/,'');
+  const max=list[0].v;
+  const rowS=(p,rk,showLg=multi)=>`<button class="sr${rk<=3?' p'+rk:''}" data-pid="${esc(p.id)}" data-pn="${esc(p.n)}"><span class="rk">${rk}</span>${imgTag(p.tl)}
+    <span class="who"><span class="n">${p.fl?`<img class="flag" src="${esc(p.fl)}" alt="${esc(p.cn)}" title="${esc(p.cn)}">`:''}${esc(p.n)}</span>
+    <span class="meta">${esc([p.tn,showLg?lgName(p.lg):'',POS1[p.pos],p.age!=null?p.age+' años':''].filter(Boolean).join(' · '))}</span>
+    <span class="bar"><i style="width:${Math.max(4,p.v/max*100)}%"></i></span></span>
+    <span class="big"><b>${fmtV(p.v)}</b><small>${ss.type==='gpm'?'por PJ':lab.toLowerCase()}</small></span>
+    <span class="sub o">${[ss.type!=='g'?`${p.g??0} G`:'',ss.type!=='a'?`${p.a??0} A`:'',`${p.app??0} PJ`].filter(Boolean).join(' · ')}</span></button>`;
+
+  if(ss.mode==='lead'){
+    // el mejor de cada liga (con empates)
+    const by=new Map();for(const p of list){const L=by.get(p.lg);if(!L)by.set(p.lg,[p]);else if(L[0].v===p.v)L.push(p)}
+    const order=lgs.filter(l=>by.has(l.slug));
+    $('sstatus').textContent=prog+`${STYPES[ss.type]} · el mejor de cada una de las ${order.length} ligas · toca uno para ver su ficha`;
+    $('sout').innerHTML=order.map(l=>`<section class="sl"><h3>${imgTag(leagueLogo(l.slug))}${esc(l.name)} <small>${esc(l.z)}</small></h3><div class="list">${by.get(l.slug).map(p=>rowS(p,1,false)).join('')}</div></section>`).join('');
+    return;
+  }
+  // clasificación con puestos compartidos en caso de empate (1, 1, 3…)
+  let rk=0;const ranks=list.map((p,i)=>rk=i&&list[i-1].v===p.v?rk:i+1);
+  $('sstatus').textContent=prog+`${list.length.toLocaleString('es-ES')} jugadores · ${STYPES[ss.type]} ${multi?'en la liga de cada uno':'en '+lgName(ss.league)} · toca uno para ver su ficha`;
+  $('sout').innerHTML=`<div class="list">${list.slice(0,ss.shown).map((p,i)=>rowS(p,ranks[i])).join('')}</div>${list.length>ss.shown?`<button class="lm" id="smore">Mostrar más (${(list.length-ss.shown).toLocaleString('es-ES')} restantes)</button>`:''}`;
+}
+
+$('sq').addEventListener('input',e=>{ss.q=e.target.value;ss.shown=100;renderScorers()});
+$('sq').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const b=$('sout').querySelectorAll('.sr');if(b.length===1)b[0].click()});
+$('sleague').addEventListener('change',e=>{ss.league=e.target.value;ss.team='all';ss.nat='all';ss.shown=100;saveSs();renderScorers()});
+for(const [id,k] of [['steam','team'],['snat','nat'],['sage','age'],['spos','pos']])$(id).addEventListener('change',e=>{ss[k]=e.target.value;ss.shown=100;renderScorers()});
+$('stype').addEventListener('change',e=>{ss.type=e.target.value;ss.shown=100;saveSs();renderScorers()});
+$('smode').addEventListener('change',e=>{ss.mode=e.target.value;ss.shown=100;saveSs();renderScorers()});
+$('sout').addEventListener('click',e=>{
+  if(e.target.closest('#smore')){ss.shown+=100;return renderScorers()}
+  const b=e.target.closest('.sr');if(b)openPlayer(b.dataset.pid,b.dataset.pn);
+});
+
 // --- Cambio de pestaña ---
-const VIEWS={matches:['days','hoursSec','mbar','mmain','mstats'],teams:['tbar','tmain','tstats'],leagues:['lbar','lmain','lstats'],players:['pbar','pmain','pstats'],cal:['cmain']};
+const VIEWS={matches:['days','hoursSec','mbar','mmain','mstats'],teams:['tbar','tmain','tstats'],leagues:['lbar','lmain','lstats'],players:['pbar','pmain','pstats'],scorers:['sbar','smain','sstats'],cal:['cmain']};
 function setView(v){
   if(!VIEWS[v])v='matches';
   st.view=v;
@@ -1279,8 +1425,8 @@ function setView(v){
     $('title').textContent=cal.name;
     $('tzline').textContent=cal.kind==='team'?'Ficha del equipo':cal.kind==='player'?'Ficha del jugador':'Calendario de la competición, mes a mes';
   }else{
-    $('title').textContent={teams:'Equipos de fútbol del mundo',leagues:'Ligas y competiciones',players:'Jugadores'}[v];
-    $('tzline').textContent={teams:'Clasificación de las ligas que cubre ESPN · toca un equipo para ver su ficha',leagues:'Clasificaciones de las competiciones que cubre ESPN · toca una para desplegarla',players:'Plantillas de las ligas que cubre ESPN, liga a liga · toca un jugador para ver su ficha'}[v];
+    $('title').textContent={teams:'Equipos de fútbol del mundo',leagues:'Ligas y competiciones',players:'Jugadores',scorers:'Goleadores'}[v];
+    $('tzline').textContent={teams:'Clasificación de las ligas que cubre ESPN · toca un equipo para ver su ficha',leagues:'Clasificaciones de las competiciones que cubre ESPN · toca una para desplegarla',players:'Plantillas de las ligas que cubre ESPN, liga a liga · toca un jugador para ver su ficha',scorers:'Máximos goleadores y asistentes de las ligas que cubre ESPN · toca uno para ver su ficha'}[v];
     loadStd();
   }
 }
