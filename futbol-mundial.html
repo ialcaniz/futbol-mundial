@@ -407,6 +407,12 @@ footer a{color:inherit}
 
 <script>
 {
+// Fútbol femenino: no se muestra (ni ligas, ni partidos, ni equipos, ni jugadoras). Se reconoce por el slug de ESPN
+// (esp.w.1, fifa.friendly.w, usa.nwsl, uefa.wchampions, uefa.weuro, fifa.wwc…) o por el nombre de la competición o de los equipos.
+const isWomen=(slug,name)=>/(^|\.)w(\.|$)|nwsl|wchampions|weuro|wwc|wsl|women|liga-f\b/i.test(slug||'')
+  ||/women|wom(e|a)n's|femen|femin|fémin|frauen|damen|donne|vrouwen|kvinn|naisten|ladies|girls|damallsvenskan|toppserien|premi[eè]re ligue|\bliga f\b|\bnwsl\b|\bwsl\b|\bw-league\b|she ?believes/i.test(name||'');
+const isWomenMatch=e=>(e.competitions?.[0]?.competitors||[]).some(x=>/\bwomen\b|\(w\)|femenino|feminino|féminin|frauen/i.test(x.team?.displayName||''));
+try{for(const k of Object.keys(localStorage))if(/^fm-pl2:/.test(k)&&isWomen(k.slice(7)))localStorage.removeItem(k)}catch(e){}
 const LEAGUES=[
  // [slug, zona]
  ['esp.1','Europa'],['esp.2','Europa'],['esp.copa_del_rey','Europa'],['esp.super_cup','Europa'],
@@ -418,11 +424,11 @@ const LEAGUES=[
  ['gre.1','Europa'],['aut.1','Europa'],['sui.1','Europa'],['den.1','Europa'],['nor.1','Europa'],
  ['swe.1','Europa'],['rus.1','Europa'],['irl.1','Europa'],['cyp.1','Europa'],
  ['uefa.champions','Europa'],['uefa.europa','Europa'],['uefa.europa.conf','Europa'],['uefa.nations','Europa'],
- ['uefa.euro','Europa'],['uefa.wchampions','Europa'],['esp.w.1','Europa'],['eng.w.1','Europa'],
+ ['uefa.euro','Europa'],
  ['fifa.world','Mundial'],['fifa.worldq.uefa','Mundial'],['fifa.worldq.conmebol','Mundial'],
  ['fifa.worldq.concacaf','Mundial'],['fifa.worldq.afc','Mundial'],['fifa.worldq.caf','Mundial'],
  ['fifa.friendly','Mundial'],['fifa.cwc','Mundial'],['fifa.intercontinental_cup','Mundial'],['club.friendly','Mundial'],
- ['usa.1','América'],['usa.nwsl','América'],['usa.open','América'],['mex.1','América'],['mex.2','América'],
+ ['usa.1','América'],['usa.open','América'],['mex.1','América'],['mex.2','América'],
  ['concacaf.champions','América'],['concacaf.gold','América'],['bra.1','América'],['bra.2','América'],
  ['bra.copa_do_brazil','América'],['arg.1','América'],['arg.copa','América'],['col.1','América'],['chi.1','América'],
  ['per.1','América'],['uru.1','América'],['ecu.1','América'],['par.1','América'],['bol.1','América'],['ven.1','América'],
@@ -552,6 +558,7 @@ async function fetchDay(d,silent){
     const s=new Date(e.date);
     if(ymd(s)!==key)continue;
     const info=LG.get(lid)||{name:prettySlug(e.season?.slug)||'Otras competiciones',logo:'',region:'Otras'};
+    if(isWomen(info.slug,info.name)||isWomen(e.season?.slug)||isWomenMatch(e))continue; // sin fútbol femenino
     found.set(e.id,toMatch(e,info));
   }
   if(id!==loadId)return;
@@ -677,8 +684,8 @@ $('clear').addEventListener('click',()=>{
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&+day===+today())fetchDay(day,true)});
 
 // ---------- Clasificaciones: pestañas Equipos y Ligas ----------
-// Ligas nacionales (esp.1, eng.2, usa.nwsl…): de ellas sale la lista de equipos; las copas y torneos internacionales los repetirían
-const isNational=s=>/^[a-z]{3}\.(\d|w\.1|nwsl)$/.test(s);
+// Ligas nacionales (esp.1, eng.2…): de ellas sale la lista de equipos; las copas y torneos internacionales los repetirían
+const isNational=s=>/^[a-z]{3}\.\d$/.test(s);
 const TLEAGUES=LEAGUES.filter(([s])=>isNational(s));
 const ZORDER=regions.filter(r=>r!=='all');
 const zIx=z=>{const i=ZORDER.indexOf(z);return i<0?99:i};
@@ -703,6 +710,7 @@ const leagueLogo=slug=>{for(const v of LG.values())if(v.slug===slug&&v.logo)retu
 const imgTag=(u,cls='')=>u?`<img src="${esc(u)}" alt="" loading="lazy"${cls} onerror="this.style.visibility='hidden'">`:'<span></span>';
 
 function setStd(v){
+  v=v.filter(l=>!isWomen(l.slug,l.name)); // por si la caché es de antes de quitar el fútbol femenino
   stds=v;
   teams=v.filter(l=>l.nat).flatMap(l=>l.groups.flatMap(g=>g.rows.map(r=>({id:r.id,n:r.n,l:r.l,lg:l.name,slug:l.slug,z:l.z,grp:g.name,rank:r.rank,pts:r.pts,pj:r.pj}))));
 }
