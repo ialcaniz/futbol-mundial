@@ -7,6 +7,7 @@ Web de un solo archivo (`futbol-mundial.html`, en GitHub Pages como `index.html`
 - Gráfico de 24 barras con el número de partidos por hora; un clic en una barra filtra esa hora.
 - Filtros por estado (todos / en directo / próximos / finalizados), por zona (Europa, América, Asia y Oceanía, África, Mundial, Otras) y buscador de equipo o competición.
 - Filtro de competición: campo de texto con sugerencias (`<datalist>`, `drawLeagueSel`) de las competiciones del día en la zona elegida, con zona y nº de partidos. Texto parcial = todas las que lo contienen («premier», «spanish»); nombre exacto = solo esa (`lgOk`). Sin acentos, se guarda en `fm-prefs` y se mantiene al cambiar de día (aviso si ese día no juega ninguna). Al cambiar a una zona donde no hay ninguna que encaje, se vacía.
+- Botón «✕ Quitar filtros (n)»: solo visible con algún filtro activo (estado, zona, competición, búsqueda u hora); los quita todos y mantiene el día y la agrupación.
 - Agrupación por competición o por hora. Muestra marcador, minuto en directo, estadio y TV.
 - Autorrefresco cada 60 s si hay partidos en juego (cada 5 min si es hoy y no hay ninguno).
 - Pestañas **Partidos** / **Equipos** / **Ligas** (`setView` y el objeto `VIEWS` muestran u ocultan los bloques de cada una).

@@ -98,6 +98,8 @@ header h1{font-size:clamp(34px,6vw,52px);font-weight:800}
 .bar input,.bar select{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);padding:0 12px}
 .bar input{flex:1 1 200px}
 .bar input.on{border-color:var(--pitch);box-shadow:inset 0 0 0 1px var(--pitch)}
+.clr{min-height:44px;padding:0 14px;border:1px solid var(--live);border-radius:10px;background:var(--card);color:var(--live);font-weight:600;cursor:pointer;white-space:nowrap}
+.clr:hover{background:var(--live);color:#fff}
 #league{max-width:100%}
 .msg{padding:10px 0;color:var(--mute);font-size:14px}
 </style>
@@ -117,6 +119,7 @@ header h1{font-size:clamp(34px,6vw,52px);font-weight:800}
     <select id="region" aria-label="Zona"></select>
     <input id="league" type="search" list="leagueList" placeholder="Competición" aria-label="Filtrar por competición" autocomplete="off">
     <datalist id="leagueList"></datalist>
+    <button id="clear" class="clr" hidden>✕ Quitar filtros</button>
   </div>
 </div>
 
@@ -520,6 +523,9 @@ function render(){
   $('hours').innerHTML=cnt.map((c,h)=>`<button class="hb ${h===nowH?'now':''} ${st.hour===h?'sel':''}" data-h="${h}" aria-label="${c} partidos a las ${h}:00">${c?`<em>${c}</em>`:''}<i style="height:${c/mx*70}%"></i><span>${pad(h)}</span></button>`).join('');
   $('hcap').textContent=st.hour===null?'Partidos que empiezan en cada hora · toca una barra para filtrar':`Mostrando solo las ${pad(st.hour)}:00 · toca otra vez para quitar el filtro`;
   drawLeagueSel();
+  // botón «Quitar filtros»: visible solo con algún filtro activo, con cuántos hay
+  const nf=[st.state!=='all',st.region!=='all',!!lgQ(),!!st.q.trim(),st.hour!==null].filter(Boolean).length;
+  $('clear').hidden=!nf;$('clear').textContent=`✕ Quitar filtros (${nf})`;
   // lista
   if(!$('status').textContent.startsWith('No se ha'))$('status').textContent=all.length?`${list.length} de ${all.length} partidos`:'';
   if(!list.length){$('out').innerHTML=`<div class="empty">${all.length?(st.q?'Ningún partido de «'+esc(st.q)+'» este día con esos filtros. Prueba otro día.':lgQ()&&!matches.some(m=>lgOk(m))?'Ninguna competición con «'+esc(st.league)+'» juega este día. Prueba otro día o cambia el texto.':'Ningún partido con esos filtros.'):'No hay partidos registrados para este día.'}</div>`;return}
@@ -555,6 +561,13 @@ $('region').addEventListener('change',e=>{st.region=e.target.value;
   if(lgQ()&&st.region!=='all'&&matches.some(m=>lgOk(m))&&!matches.some(m=>lgOk(m)&&m.region===st.region)){st.league='';$('league').value=''}
   save();render()});
 $('league').addEventListener('input',e=>{st.league=e.target.value;save();render()});
+// Quita todos los filtros de Partidos (la agrupación y el día se mantienen)
+$('clear').addEventListener('click',()=>{
+  Object.assign(st,{state:'all',region:'all',league:'',q:'',hour:null});
+  $('q').value='';$('league').value='';$('region').value='all';
+  $('fstate').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.v==='all'));
+  save();render();
+});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&+day===+today())fetchDay(day,true)});
 
 // ---------- Clasificaciones: pestañas Equipos y Ligas ----------
