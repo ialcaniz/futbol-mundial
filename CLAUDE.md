@@ -21,5 +21,12 @@ Web de un solo archivo (`futbol-mundial.html`, en GitHub Pages como `index.html`
 - Solo aparecen las ligas que cubre ESPN.
 - No funciona en la vista previa de Claude ni como artifact de claude.ai, porque bloquean las conexiones externas. Hay que abrirla en el navegador o en GitHub Pages.
 
+## Publicación (GitHub Pages)
+- Web: https://ialcaniz.github.io/futbol-mundial/
+- Repositorio público: https://github.com/ialcaniz/futbol-mundial (rama `main`, carpeta raíz).
+- GitHub Pages sirve `index.html`. `futbol-mundial.html` es el original: tras editar uno, copia los cambios al otro (`Copy-Item futbol-mundial.html index.html`) para que no se desincronicen.
+- Para actualizar: `git add -A`, `git commit -m "..."`, `git push`. El despliegue tarda 1–2 min; se puede seguir con `gh api repos/ialcaniz/futbol-mundial/pages/builds/latest --jq .status` hasta que diga `built`.
+- La identidad de git está configurada solo en este repo (email noreply de GitHub); la global tiene valores de ejemplo.
+
 ## Ideas pendientes
-Equipos favoritos, avisos al empezar un partido y publicación en GitHub Pages.
+Equipos favoritos y avisos al empezar un partido.
