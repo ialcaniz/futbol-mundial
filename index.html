@@ -312,7 +312,7 @@ footer a{color:inherit}
 <style>
 /* Pestaña Goleadores */
 #sbar select{flex:1 1 150px}
-.sr{display:grid;grid-template-columns:34px 32px minmax(0,1fr) auto auto;gap:12px;align-items:center;width:100%;padding:10px 14px;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.sr{display:grid;grid-template-columns:minmax(34px,max-content) 32px minmax(0,1fr) auto auto;gap:12px;align-items:center;width:100%;padding:10px 14px;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .sr:first-child{border-top:0}
 .sr:hover{background:light-dark(#eef3ed,#1a2a21)}
 .sr .rk{font:800 20px "Barlow Condensed",sans-serif;color:var(--mute);text-align:center}
@@ -330,9 +330,9 @@ footer a{color:inherit}
 .sr .sub{font-size:12px;color:var(--mute);white-space:nowrap;min-width:110px;text-align:right}
 .sl{margin-bottom:14px}.sl h3{display:flex;align-items:center;gap:8px;font:700 18px "Barlow Condensed",sans-serif;margin:16px 0 6px}
 .sl h3 img{width:24px;height:24px;object-fit:contain}.sl h3 small{font:400 12px Barlow,sans-serif;color:var(--mute)}
-@media(max-width:600px){.sr{grid-template-columns:26px 26px minmax(0,1fr) auto;gap:8px;padding:10px 12px}.sr>img{width:26px;height:26px}.sr .sub{display:none}.sr .big b{font-size:24px}}
+@media(max-width:600px){.sr{grid-template-columns:minmax(26px,max-content) 26px minmax(0,1fr) auto;gap:8px;padding:10px 12px}.sr>img{width:26px;height:26px}.sr .sub{display:none}.sr .big b{font-size:24px}}
 /* Pestaña Jugadores */
-.pr{display:grid;grid-template-columns:30px 30px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;padding:10px 14px;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.pr{display:grid;grid-template-columns:minmax(30px,max-content) 30px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;padding:10px 14px;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .pr:first-child{border-top:0}
 .pr:hover{background:light-dark(#eef3ed,#1a2a21)}
 .pr .pos{font:600 16px "Barlow Condensed",sans-serif;color:var(--mute);text-align:center}
@@ -346,7 +346,7 @@ footer a{color:inherit}
 .nums b{display:block;font:800 22px/1 "Barlow Condensed",sans-serif;color:var(--ink)}
 .nums .hi b{color:var(--pitch)}
 #pbar select{flex:1 1 150px}
-@media(max-width:600px){.pr{grid-template-columns:22px 24px minmax(0,1fr) auto;gap:8px;padding:10px 12px}.pr>img{width:24px;height:24px}.nums{gap:8px}.nums .o{display:none}}
+@media(max-width:600px){.pr{grid-template-columns:minmax(22px,max-content) 24px minmax(0,1fr) auto;gap:8px;padding:10px 12px}.pr>img{width:24px;height:24px}.nums{gap:8px}.nums .o{display:none}}
 /* enlaces dentro de las fichas */
 .lnk{border:0;background:none;padding:0;font:inherit;color:inherit;text-decoration:underline;cursor:pointer}
 .tile b.sm{font-size:22px;line-height:1.1}
@@ -1289,15 +1289,19 @@ function renderPlayers(){
     return;
   }
   const q=norm(ps.q.trim());
-  const list=all.filter(p=>(ps.team==='all'||p.tid===ps.team)&&(ps.pos==='all'||p.pos===ps.pos)&&(!q||norm(p.n+' '+p.tn+' '+p.cn).includes(q)));
+  // el número de cada fila es su puesto en el orden elegido antes de aplicar el buscador
+  const list0=all.filter(p=>(ps.team==='all'||p.tid===ps.team)&&(ps.pos==='all'||p.pos===ps.pos));
+  const list=q?list0.filter(p=>norm(p.n+' '+p.tn+' '+p.cn).includes(q)):list0;
   const n0=x=>x??-1,S={g:(a,b)=>n0(b.g)-n0(a.g)||n0(b.a)-n0(a.a),a:(a,b)=>n0(b.a)-n0(a.a)||n0(b.g)-n0(a.g),ga:(a,b)=>(n0(b.g)+n0(b.a))-(n0(a.g)+n0(a.a))||n0(b.g)-n0(a.g),
     app:(a,b)=>n0(b.app)-n0(a.app),y:(a,b)=>n0(b.y)-n0(a.y),young:(a,b)=>(a.age??99)-(b.age??99),old:(a,b)=>n0(b.age)-n0(a.age),name:(a,b)=>coll(a.n,b.n)};
-  const s=[...list].sort((a,b)=>(S[ps.sort]||S.g)(a,b)||coll(a.n,b.n));
+  const cmp=(a,b)=>(S[ps.sort]||S.g)(a,b)||coll(a.n,b.n);
+  const rk=new Map([...list0].sort(cmp).map((p,i)=>[p,i+1]));
+  const s=[...list].sort(cmp);
   $('pTot').textContent=list.length.toLocaleString('es-ES');$('pTeams').textContent=new Set(list.map(p=>p.tid)).size;$('pGoals').textContent=list.reduce((t,p)=>t+(p.g||0),0).toLocaleString('es-ES');
   $('pstatus').textContent=prog+`${list.length.toLocaleString('es-ES')} de ${all.length.toLocaleString('es-ES')} jugadores · ${multi?'estadísticas en la liga de cada uno':'estadísticas en '+lgName(ps.league)} · toca uno para ver su ficha`;
   if(!s.length){$('pout').innerHTML='<div class="empty">Ningún jugador con esos filtros.</div>';return}
   const hi=k=>({g:'g',a:'a',ga:'g',app:'app',y:'y'}[ps.sort]===k?' hi':'');
-  const rowP=(p,i)=>`<button class="pr" data-pid="${esc(p.id)}" data-pn="${esc(p.n)}"><span class="pos">${i+1}</span>${imgTag(p.tl)}
+  const rowP=(p,i)=>`<button class="pr" data-pid="${esc(p.id)}" data-pn="${esc(p.n)}"><span class="pos">${rk.get(p)}</span>${imgTag(p.tl)}
     <span><span class="n">${p.fl?`<img class="flag" src="${esc(p.fl)}" alt="${esc(p.cn)}" title="${esc(p.cn)}">`:''}${esc(p.n)}</span><span class="meta">${esc([p.tn,multi?lgName(p.lg):'',POS1[p.pos],p.age!=null?p.age+' años':''].filter(Boolean).join(' · '))}</span></span>
     <span class="nums"><span class="${hi('app')}"><b>${p.app??'–'}</b>PJ</span><span class="${hi('g')}"><b>${p.g??'–'}</b>G</span><span class="${hi('a')}"><b>${p.a??'–'}</b>A</span><span class="o${hi('y')}"><b>${p.y??'–'}</b>TA</span></span></button>`;
   $('pout').innerHTML=`<div class="list">${s.slice(0,ps.shown).map(rowP).join('')}</div>${s.length>ps.shown?`<button class="lm" id="pmore">Mostrar más (${(s.length-ps.shown).toLocaleString('es-ES')} restantes)</button>`:''}`;
@@ -1366,9 +1370,14 @@ function renderScorers(){
     return;
   }
   const q=norm(ss.q.trim()),ag=AGES[ss.age];
-  const list=all.filter(p=>(ss.team==='all'||p.tid===ss.team)&&(ss.nat==='all'||p.cn===ss.nat)&&(ss.pos==='all'||p.pos===ss.pos)&&(!ag||ag(p.age))
-    &&(!q||norm(p.n+' '+p.tn+' '+p.cn).includes(q))).map(p=>({...p,v:sVal(p)})).filter(p=>p.v>0);
-  list.sort((a,b)=>b.v-a.v||(ss.type==='a'?n0g(b.g)-n0g(a.g):n0g(b.a)-n0g(a.a))||n0g(a.app)-n0g(b.app)||coll(a.n,b.n));
+  // El puesto se calcula antes de aplicar el buscador: al buscar a un jugador se ve su puesto real en la clasificación
+  // (con los filtros de liga, equipo, país, edad y posición). Empates: puesto compartido (1, 1, 3…).
+  const base=all.filter(p=>(ss.team==='all'||p.tid===ss.team)&&(ss.nat==='all'||p.cn===ss.nat)&&(ss.pos==='all'||p.pos===ss.pos)&&(!ag||ag(p.age)))
+    .map(p=>({...p,v:sVal(p)})).filter(p=>p.v>0);
+  base.sort((a,b)=>b.v-a.v||(ss.type==='a'?n0g(b.g)-n0g(a.g):n0g(b.a)-n0g(a.a))||n0g(a.app)-n0g(b.app)||coll(a.n,b.n));
+  base.forEach((p,i)=>{p.rk=i&&base[i-1].v===p.v?base[i-1].rk:i+1});
+  const hit=p=>!q||norm(p.n+' '+p.tn+' '+p.cn).includes(q);
+  const list=q?base.filter(hit):base;
   $('sGoals').textContent=list.reduce((t,p)=>t+(p.g||0),0).toLocaleString('es-ES');
   $('sWith').textContent=list.length.toLocaleString('es-ES');
   $('sTop').textContent=list[0]?fmtV(list[0].v):'–';
@@ -1376,7 +1385,7 @@ function renderScorers(){
   if(!list.length){$('sstatus').textContent=prog+'Ningún jugador con esos filtros.';$('sout').innerHTML='<div class="empty">Ningún jugador con esos filtros.</div>';return}
 
   const lab=STYPES[ss.type].replace(/ \(.*/,'');
-  const max=list[0].v;
+  const max=base[0].v;
   const rowS=(p,rk,showLg=multi)=>`<button class="sr${rk<=3?' p'+rk:''}" data-pid="${esc(p.id)}" data-pn="${esc(p.n)}"><span class="rk">${rk}</span>${imgTag(p.tl)}
     <span class="who"><span class="n">${p.fl?`<img class="flag" src="${esc(p.fl)}" alt="${esc(p.cn)}" title="${esc(p.cn)}">`:''}${esc(p.n)}</span>
     <span class="meta">${esc([p.tn,showLg?lgName(p.lg):'',POS1[p.pos],p.age!=null?p.age+' años':''].filter(Boolean).join(' · '))}</span>
@@ -1386,16 +1395,16 @@ function renderScorers(){
 
   if(ss.mode==='lead'){
     // el mejor de cada liga (con empates)
-    const by=new Map();for(const p of list){const L=by.get(p.lg);if(!L)by.set(p.lg,[p]);else if(L[0].v===p.v)L.push(p)}
+    const by=new Map();for(const p of base){const L=by.get(p.lg);if(!L)by.set(p.lg,[p]);else if(L[0].v===p.v)L.push(p)}
+    if(q)for(const [k,L] of by){const f=L.filter(hit);if(f.length)by.set(k,f);else by.delete(k)}
     const order=lgs.filter(l=>by.has(l.slug));
     $('sstatus').textContent=prog+`${STYPES[ss.type]} · el mejor de cada una de las ${order.length} ligas · toca uno para ver su ficha`;
     $('sout').innerHTML=order.map(l=>`<section class="sl"><h3>${imgTag(leagueLogo(l.slug))}${esc(l.name)} <small>${esc(l.z)}</small></h3><div class="list">${by.get(l.slug).map(p=>rowS(p,1,false)).join('')}</div></section>`).join('');
     return;
   }
   // clasificación con puestos compartidos en caso de empate (1, 1, 3…)
-  let rk=0;const ranks=list.map((p,i)=>rk=i&&list[i-1].v===p.v?rk:i+1);
-  $('sstatus').textContent=prog+`${list.length.toLocaleString('es-ES')} jugadores · ${STYPES[ss.type]} ${multi?'en la liga de cada uno':'en '+lgName(ss.league)} · toca uno para ver su ficha`;
-  $('sout').innerHTML=`<div class="list">${list.slice(0,ss.shown).map((p,i)=>rowS(p,ranks[i])).join('')}</div>${list.length>ss.shown?`<button class="lm" id="smore">Mostrar más (${(list.length-ss.shown).toLocaleString('es-ES')} restantes)</button>`:''}`;
+  $('sstatus').textContent=prog+`${q?list.length.toLocaleString('es-ES')+' de ':''}${base.length.toLocaleString('es-ES')} jugadores · ${STYPES[ss.type]} ${multi?'en la liga de cada uno':'en '+lgName(ss.league)} · toca uno para ver su ficha`;
+  $('sout').innerHTML=`<div class="list">${list.slice(0,ss.shown).map(p=>rowS(p,p.rk)).join('')}</div>${list.length>ss.shown?`<button class="lm" id="smore">Mostrar más (${(list.length-ss.shown).toLocaleString('es-ES')} restantes)</button>`:''}`;
 }
 
 $('sq').addEventListener('input',e=>{ss.q=e.target.value;ss.shown=100;renderScorers()});
