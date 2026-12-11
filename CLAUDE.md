@@ -9,9 +9,10 @@ Web de un solo archivo (`futbol-mundial.html`, en GitHub Pages como `index.html`
 - Agrupación por competición o por hora. Muestra marcador, minuto en directo, estadio y TV.
 - Autorrefresco cada 60 s si hay partidos en juego (cada 5 min si es hoy y no hay ninguno).
 - Pestañas **Partidos** / **Equipos** / **Ligas** (`setView` y el objeto `VIEWS` muestran u ocultan los bloques de cada una).
-- Ligas: todas las competiciones de `LEAGUES` (ligas, copas y torneos) agrupadas por zona u ordenadas por nombre o nº de equipos; filtros por zona y tipo, y buscador de liga o equipo. Al tocar una se despliega su clasificación (PJ, G, E, P, GF, GC, DG, Pts, colores y leyenda de `note`); tocar un equipo o «Ver partidos de esta competición» abre Partidos con esa búsqueda (si el texto es el nombre exacto de una competición, solo filtra esa).
-- Equipos lista los de cada liga nacional (`TLEAGUES`: slugs `xxx.N`, `xxx.w.1`, `usa.nwsl`; sin copas ni torneos internacionales) con posición, puntos y PJ; filtros por zona, liga y buscador; orden por nombre A–Z / Z–A, liga (con su clasificación), zona o puntos. Tocar un equipo abre Partidos buscando ese nombre.
-- Guarda pestaña, agrupación, zona y orden de equipos en localStorage (`fm-prefs`), los nombres de liga en caché (`fm-leagues`) y las clasificaciones 12 h (`fm-std`, ~250 KB; `loadStd()` las descarga una vez para Equipos y Ligas).
+- Ligas: todas las competiciones de `LEAGUES` (ligas, copas y torneos) agrupadas por zona u ordenadas por nombre o nº de equipos; filtros por zona y tipo, y buscador de liga o equipo. Al tocar una se despliega su clasificación (PJ, G, E, P, GF, GC, DG, Pts, colores y leyenda de `note`); tocar un equipo abre su calendario y «Ver partidos de esta competición» el de la competición (ver Calendario). En Partidos, si el texto buscado es el nombre exacto de una competición, solo filtra esa.
+- **Calendario** (vista `cal`, sin pestaña propia; «← Volver» regresa a la pestaña y posición de origen): de un equipo, «Próximos» y «Resultados» de la temporada en todas las competiciones; de una competición, mes a mes con flechas, agrupado por día y saltando a hoy.
+- Equipos lista los de cada liga nacional (`TLEAGUES`: slugs `xxx.N`, `xxx.w.1`, `usa.nwsl`; sin copas ni torneos internacionales) con posición, puntos y PJ; filtros por zona, liga y buscador; orden por nombre A–Z / Z–A, liga (con su clasificación), zona o puntos. Tocar un equipo abre su calendario.
+- Guarda pestaña, agrupación, zona y orden de equipos en localStorage (`fm-prefs`), los nombres de liga en caché (`fm-leagues`) y las clasificaciones 12 h (`fm-std2`, ~250 KB, con el id de cada equipo; `loadStd()` las descarga una vez para Equipos y Ligas).
 
 ## Datos: API pública de ESPN (sin clave, con CORS)
 - Servidor principal: `https://site.web.api.espn.com/apis/site/v2/sports/soccer/`. Respaldo: `https://site.api.espn.com/...`, que en Brave y en algunas redes devuelve 403 "Access Denied". La función `api()` prueba uno y luego el otro.
@@ -19,6 +20,8 @@ Web de un solo archivo (`futbol-mundial.html`, en GitHub Pages como `index.html`
 - La API no admite rangos de fechas (`dates=A-B` da 400). Por eso se piden D-1, D y D+1 por separado y se filtra por la fecha local.
 - El listado global no trae el nombre de la liga, solo su id dentro de `event.uid` (`l:740`). Los nombres salen de `leagues[0]` en las consultas por liga. Para los ids desconocidos se llama a `all/summary?event={id}` y se lee `header.league` (name, slug).
 - Equipos: `{slug}/teams` NO admite CORS (falla en el navegador). Se usa la clasificación `https://site.web.api.espn.com/apis/v2/sports/soccer/{slug}/standings` (ruta `/apis/v2`, no `/apis/site/v2`): `children[].standings.entries[]` con `team` (displayName, logos) y `stats` (rank, points, gamesPlayed). Varias `children` = conferencias o grupos (MLS, Argentina…). Ligas fuera de temporada (p. ej. irl.1, egy.1, kor.1) pueden no devolver nada; en fases finales (col.1) solo salen los clasificados.
+- Calendario de equipo (sí admite CORS): `all/teams/{id}/schedule` (jugados en la temporada, todas las competiciones) y `all/teams/{id}/schedule?fixture=true` (próximos). Ahí `score` es un objeto `{value, displayValue}` y el escudo va en `team.logos[0]`; `toMatch()` normaliza ambos formatos.
+- Calendario de competición: `{slug}/scoreboard?dates=YYYYMM` devuelve el mes entero (los rangos `A-B` siguen dando 400).
 - La zona se deduce del prefijo del slug (esp, eng, mex, uefa, fifa…) con el objeto `ZONES`.
 
 ## Limitaciones
