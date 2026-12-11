@@ -328,6 +328,7 @@ footer a{color:inherit}
   <div class="wrap">
     <input id="pq" type="search" placeholder="Buscar jugador, equipo o país" aria-label="Buscar jugador">
     <select id="pleague" aria-label="Liga de los jugadores"></select>
+    <select id="pteam" aria-label="Equipo"></select>
     <select id="ppos" aria-label="Posición"></select>
     <select id="psort" aria-label="Ordenar jugadores"></select>
   </div>
@@ -1090,71 +1091,114 @@ function renderPlayerPage(){
 }
 
 // ---------- Pestaña Jugadores ----------
-// Se cargan las plantillas de todos los equipos de una liga (una consulta por equipo) y se guardan 12 h (fm-pl:<slug>)
-const ps={q:'',league:'esp.1',pos:'all',sort:'g',shown:150};
+// Se cargan las plantillas de todos los equipos de cada liga (una consulta por equipo) y se guardan 12 h (fm-pl2:<slug>).
+// «Todas las ligas» (o todas las de una zona) va cargando liga a liga y mostrando lo que ya tiene.
+const ps={q:'',league:'esp.1',team:'all',pos:'all',sort:'g',shown:150};
 try{const s=JSON.parse(localStorage.getItem('fm-prefs')||'{}');if(s.pleague)ps.league=s.pleague;if(s.psort)ps.sort=s.psort}catch(e){}
-try{for(const k of Object.keys(localStorage))if(k.startsWith('fm-pl:')&&Date.now()-(JSON.parse(localStorage.getItem(k))?.t||0)>STD_TTL)localStorage.removeItem(k)}catch(e){}
+try{for(const k of Object.keys(localStorage))if(k.startsWith('fm-pl:')||(k.startsWith('fm-pl2:')&&Date.now()-(JSON.parse(localStorage.getItem(k))?.t||0)>STD_TTL))localStorage.removeItem(k)}catch(e){}
 const PSORTS={g:'Goles',a:'Asistencias',ga:'Goles + asistencias',app:'Partidos',y:'Amarillas',young:'Más jóvenes',old:'Más veteranos',name:'Nombre (A–Z)'};
 ps.sort=fillSel('psort',Object.entries(PSORTS).map(([k,v])=>[k,'Ordenar: '+v]),ps.sort);
 fillSel('ppos',[['all','Todas las posiciones'],...Object.entries(POS)],'all');
-const plData=new Map();let plBusy=null;
+const plData=new Map();let plJob=null,plTeamsKey='';
 const savePl=()=>{try{const s=JSON.parse(localStorage.getItem('fm-prefs')||'{}');s.pleague=ps.league;s.psort=ps.sort;localStorage.setItem('fm-prefs',JSON.stringify(s))}catch(e){}};
 
 function plLeagues(){return (stds||[]).filter(l=>l.nat&&l.groups.length).sort((a,b)=>zIx(a.z)-zIx(b.z)||coll(a.name,b.name))}
+const lgName=s=>stds?.find(l=>l.slug===s)?.name||s;
 
-async function loadPlayers(slug){
-  if(plData.has(slug))return renderPlayers();
-  try{const c=JSON.parse(localStorage.getItem('fm-pl:'+slug)||'null');if(c&&Date.now()-c.t<STD_TTL&&c.v?.length){plData.set(slug,c.v);return renderPlayers()}}catch(e){}
-  if(plBusy===slug)return;plBusy=slug;
-  const L=stds.find(l=>l.slug===slug);
+// Caché compacta para que quepan todas las ligas en localStorage: cada equipo una vez y cada jugador como array
+const FLAG='https://a.espncdn.com/i/teamlogos/countries/500/';
+const packPl=v=>{const T=[],ti=new Map();return {T,P:v.map(p=>{if(!ti.has(p.tid)){ti.set(p.tid,T.length);T.push([p.tid,p.tn,p.tl])}
+  return [ti.get(p.tid),p.id,p.n,p.j,p.pos,p.age,p.fl.startsWith(FLAG)?p.fl.slice(FLAG.length):p.fl,p.cn,p.app,p.g,p.a,p.y,p.r]})}};
+const unpackPl=(c,slug)=>c.P.map(([t,id,n,j,pos,age,fl,cn,app,g,a,y,r])=>({id,n,j,pos,age,fl:fl&&!fl.startsWith('http')?FLAG+fl:fl,cn,
+  tid:c.T[t][0],tn:c.T[t][1],tl:c.T[t][2],app,g,a,y,r,lg:slug}));
+
+// Jugadores de una liga (caché o red); prog(f) recibe la fracción de equipos cargados
+async function fetchLeague(slug,prog){
+  if(plData.has(slug))return plData.get(slug);
+  try{const c=JSON.parse(localStorage.getItem('fm-pl2:'+slug)||'null');if(c&&Date.now()-c.t<STD_TTL&&c.P?.length){const v=unpackPl(c,slug);plData.set(slug,v);return v}}catch(e){}
+  const L=stds.find(l=>l.slug===slug);if(!L)return [];
   const tms=[...new Map(L.groups.flatMap(g=>g.rows).filter(r=>r.id).map(r=>[r.id,r])).values()];
-  $('pload').style.display='block';$('ploadbar').style.width='0';$('pout').innerHTML='';
-  $('pstatus').textContent=`Cargando las plantillas de los ${tms.length} equipos de ${L.name}…`;
-  const out=[];let done=0;
-  await pool(tms,6,async t=>{
+  const out=[];let done=0,fails=0;
+  await pool(tms,8,async t=>{
     try{
       const j=await api(`${slug}/teams/${encodeURIComponent(t.id)}/roster`);
       for(const p of j?.athletes||[]){
         const s={};for(const c of p.statistics?.splits?.categories||[])for(const x of c.stats||[])s[x.name]=x.value;
         out.push({id:p.id,n:p.displayName||'?',j:p.jersey??'',pos:p.position?.name||'',age:p.age??null,fl:p.flag?.href||'',cn:p.citizenship||'',
-          tid:t.id,tn:t.n,tl:t.l,app:s.appearances??null,g:s.totalGoals??null,a:s.goalAssists??null,y:s.yellowCards??null,r:s.redCards??null});
+          tid:t.id,tn:t.n,tl:t.l,app:s.appearances??null,g:s.totalGoals??null,a:s.goalAssists??null,y:s.yellowCards??null,r:s.redCards??null,lg:slug});
       }
-    }catch(err){}
-    done++;$('ploadbar').style.width=(done/tms.length*100)+'%';
+    }catch(err){fails++}
+    done++;prog?.(done/tms.length);
   });
-  plBusy=null;$('pload').style.display='none';
-  if(!out.length){$('pstatus').textContent='No se han podido cargar las plantillas de ESPN. Vuelve a intentarlo en un momento.';return}
-  plData.set(slug,out);
-  try{localStorage.setItem('fm-pl:'+slug,JSON.stringify({t:Date.now(),v:out}))}catch(e){}
-  if(ps.league===slug)renderPlayers();
+  // si fallaron todas las consultas no se guarda, para reintentar luego
+  if(out.length||!fails){plData.set(slug,out);if(out.length)try{localStorage.setItem('fm-pl2:'+slug,JSON.stringify({t:Date.now(),...packPl(out)}))}catch(e){}}
+  return out;
+}
+
+// Carga en orden las ligas que faltan de la selección actual (una tarea a la vez)
+async function loadMissing(key,slugs){
+  if(plJob)return;
+  plJob={key,done:0,total:slugs.length,name:''};
+  const bar=f=>{$('ploadbar').style.width=((plJob.done+f)/plJob.total*100)+'%'};
+  for(const s of slugs){
+    if(ps.league!==key)break; // se eligió otra liga: se deja para luego
+    plJob.name=lgName(s);
+    if(!plData.has(s)){if(st.view==='players')renderPlayers();await fetchLeague(s,bar)}
+    plJob.done++;
+  }
+  plJob=null;
+  if(st.view==='players')renderPlayers();
 }
 
 function renderPlayers(){
   if(!stds)return;
-  const lgs=plLeagues();
-  if(!lgs.some(l=>l.slug===ps.league))ps.league=lgs.find(l=>l.slug==='esp.1')?.slug||lgs[0]?.slug;
-  if($('pleague').options.length!==lgs.length)$('pleague').innerHTML=lgs.map(l=>`<option value="${esc(l.slug)}">${esc(l.name)} · ${esc(l.z)}</option>`).join('');
+  const lgs=plLeagues(),zs=[...new Set(lgs.map(l=>l.z))];
+  const opts=[['all','Todas las ligas'],...zs.map(z=>['z:'+z,'Todas las ligas · '+z]),...lgs.map(l=>[l.slug,l.name+' · '+l.z])];
+  if(!opts.some(o=>o[0]===ps.league))ps.league=lgs.find(l=>l.slug==='esp.1')?.slug||lgs[0]?.slug;
+  if($('pleague').options.length!==opts.length)$('pleague').innerHTML=opts.map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join('');
   $('pleague').value=ps.league;
-  const all=plData.get(ps.league);
-  if(!all)return loadPlayers(ps.league);
+  const multi=ps.league==='all'||ps.league.startsWith('z:');
+  const sl=multi?lgs.filter(l=>ps.league==='all'||'z:'+l.z===ps.league).map(l=>l.slug):[ps.league];
+  const miss=sl.filter(s=>!plData.has(s));
+  if(miss.length&&!plJob)loadMissing(ps.league,miss);
+  const loading=!!plJob&&plJob.key===ps.league;
+  $('pload').style.display=loading?'block':'none';
+  const all=sl.flatMap(s=>plData.get(s)||[]);
+
+  // equipos de la selección, para el filtro por equipo
+  const tk=ps.league+'|'+all.length;
+  if(tk!==plTeamsKey){
+    plTeamsKey=tk;
+    const tm=[...new Map(all.map(p=>[p.tid,[p.tid,p.tn+(multi?' · '+lgName(p.lg):'')]])).values()].sort((a,b)=>coll(a[1],b[1]));
+    if(ps.team!=='all'&&!tm.some(t=>t[0]===ps.team))ps.team='all';
+    $('pteam').innerHTML=[['all',`Todos los equipos (${tm.length})`],...tm].map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join('');
+    $('pteam').value=ps.team;
+  }
+  const prog=loading?`Cargando ${plJob.name} (${plJob.done+1} de ${plJob.total} ligas)… · `:'';
+  if(!all.length){
+    $('pTot').textContent=$('pTeams').textContent=$('pGoals').textContent='–';$('pout').innerHTML='';
+    $('pstatus').textContent=loading?prog.replace(/ · $/,''):miss.length?'Cargando…':'No se han podido cargar las plantillas de ESPN. Vuelve a intentarlo en un momento.';
+    return;
+  }
   const q=norm(ps.q.trim());
-  const list=all.filter(p=>(ps.pos==='all'||p.pos===ps.pos)&&(!q||norm(p.n+' '+p.tn+' '+p.cn).includes(q)));
+  const list=all.filter(p=>(ps.team==='all'||p.tid===ps.team)&&(ps.pos==='all'||p.pos===ps.pos)&&(!q||norm(p.n+' '+p.tn+' '+p.cn).includes(q)));
   const n0=x=>x??-1,S={g:(a,b)=>n0(b.g)-n0(a.g)||n0(b.a)-n0(a.a),a:(a,b)=>n0(b.a)-n0(a.a)||n0(b.g)-n0(a.g),ga:(a,b)=>(n0(b.g)+n0(b.a))-(n0(a.g)+n0(a.a))||n0(b.g)-n0(a.g),
     app:(a,b)=>n0(b.app)-n0(a.app),y:(a,b)=>n0(b.y)-n0(a.y),young:(a,b)=>(a.age??99)-(b.age??99),old:(a,b)=>n0(b.age)-n0(a.age),name:(a,b)=>coll(a.n,b.n)};
   const s=[...list].sort((a,b)=>(S[ps.sort]||S.g)(a,b)||coll(a.n,b.n));
-  $('pTot').textContent=list.length;$('pTeams').textContent=new Set(list.map(p=>p.tid)).size;$('pGoals').textContent=list.reduce((t,p)=>t+(p.g||0),0);
-  $('pstatus').textContent=`${list.length} de ${all.length} jugadores · estadísticas en ${$('pleague').selectedOptions[0]?.text.split(' · ')[0]||''} · toca uno para ver su ficha`;
+  $('pTot').textContent=list.length.toLocaleString('es-ES');$('pTeams').textContent=new Set(list.map(p=>p.tid)).size;$('pGoals').textContent=list.reduce((t,p)=>t+(p.g||0),0).toLocaleString('es-ES');
+  $('pstatus').textContent=prog+`${list.length.toLocaleString('es-ES')} de ${all.length.toLocaleString('es-ES')} jugadores · ${multi?'estadísticas en la liga de cada uno':'estadísticas en '+lgName(ps.league)} · toca uno para ver su ficha`;
   if(!s.length){$('pout').innerHTML='<div class="empty">Ningún jugador con esos filtros.</div>';return}
   const hi=k=>({g:'g',a:'a',ga:'g',app:'app',y:'y'}[ps.sort]===k?' hi':'');
   const rowP=(p,i)=>`<button class="pr" data-pid="${esc(p.id)}" data-pn="${esc(p.n)}"><span class="pos">${i+1}</span>${imgTag(p.tl)}
-    <span><span class="n">${p.fl?`<img class="flag" src="${esc(p.fl)}" alt="${esc(p.cn)}" title="${esc(p.cn)}">`:''}${esc(p.n)}</span><span class="meta">${esc([p.tn,POS1[p.pos],p.age!=null?p.age+' años':''].filter(Boolean).join(' · '))}</span></span>
+    <span><span class="n">${p.fl?`<img class="flag" src="${esc(p.fl)}" alt="${esc(p.cn)}" title="${esc(p.cn)}">`:''}${esc(p.n)}</span><span class="meta">${esc([p.tn,multi?lgName(p.lg):'',POS1[p.pos],p.age!=null?p.age+' años':''].filter(Boolean).join(' · '))}</span></span>
     <span class="nums"><span class="${hi('app')}"><b>${p.app??'–'}</b>PJ</span><span class="${hi('g')}"><b>${p.g??'–'}</b>G</span><span class="${hi('a')}"><b>${p.a??'–'}</b>A</span><span class="o${hi('y')}"><b>${p.y??'–'}</b>TA</span></span></button>`;
-  $('pout').innerHTML=`<div class="list">${s.slice(0,ps.shown).map(rowP).join('')}</div>${s.length>ps.shown?`<button class="lm" id="pmore">Mostrar más (${s.length-ps.shown} restantes)</button>`:''}`;
+  $('pout').innerHTML=`<div class="list">${s.slice(0,ps.shown).map(rowP).join('')}</div>${s.length>ps.shown?`<button class="lm" id="pmore">Mostrar más (${(s.length-ps.shown).toLocaleString('es-ES')} restantes)</button>`:''}`;
 }
 
 $('pq').addEventListener('input',e=>{ps.q=e.target.value;ps.shown=150;renderPlayers()});
 $('pq').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const b=$('pout').querySelectorAll('.pr');if(b.length===1)b[0].click()});
-$('pleague').addEventListener('change',e=>{ps.league=e.target.value;ps.shown=150;savePl();renderPlayers()});
+$('pleague').addEventListener('change',e=>{ps.league=e.target.value;ps.team='all';ps.shown=150;savePl();renderPlayers()});
+$('pteam').addEventListener('change',e=>{ps.team=e.target.value;ps.shown=150;renderPlayers()});
 $('ppos').addEventListener('change',e=>{ps.pos=e.target.value;ps.shown=150;renderPlayers()});
 $('psort').addEventListener('change',e=>{ps.sort=e.target.value;ps.shown=150;savePl();renderPlayers()});
 $('pout').addEventListener('click',e=>{
