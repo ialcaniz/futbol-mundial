@@ -213,6 +213,7 @@ footer a{color:inherit}
 .lt td{padding:6px;text-align:center;border-bottom:1px solid var(--line)}
 .lt .tl{text-align:left}
 .lt .dt{text-align:left;white-space:nowrap}
+.lt tr.old td{opacity:.5}
 .lt td.tl{width:100%;max-width:0}
 .lt .tn{display:flex;align-items:center;gap:8px}
 .lt .tn img{width:24px;height:24px;object-fit:contain;flex:none}
@@ -1055,14 +1056,22 @@ function renderPlayerPage(){
   const S=o?.statistics,names=S?.names||[],rows=S?.splits||[];
   const ix=k=>names.indexOf(k),val=(r,k)=>{const i=ix(k);return i<0?null:+r.stats[i]||0};
   if(rows.length){
-    const tot=k=>rows.reduce((s,r)=>s+(val(r,k)||0),0);
+    // La temporada actual sale del resumen de su liga («2026-27 LALIGA Stats» → «2026-27»). El total solo suma esa temporada:
+    // ESPN también devuelve el Mundial, amistosos y torneos de verano del año anterior, que no son de esta temporada.
+    // Si esa temporada aún no tiene datos (p. ej. la MLS 2027 en diciembre), se usa la más reciente que haya.
+    const tagOf=x=>String(x||'').match(/^\d{4}(-\d{2})?(?= )/)?.[0]||'';
+    const tags=rows.map(r=>tagOf(r.displayName)).filter(Boolean),pref=tagOf(a.statsSummary?.displayName);
+    const ssn=tags.includes(pref)?pref:tags.sort().at(-1)||'';
+    const isCur=r=>!ssn||tagOf(r.displayName)===ssn;
+    const cur=rows.some(isCur)?rows.filter(isCur):rows;
+    const tot=k=>cur.reduce((s,r)=>s+(val(r,k)||0),0);
     const tiles=[['Titular',tot('starts')],['Goles',tot('totalGoals')],['Asistencias',tot('goalAssists')],['Tiros',tot('totalShots')],['A puerta',tot('shotsOnTarget')],
       ['Faltas cometidas',tot('foulsCommitted')],['Faltas recibidas',tot('foulsSuffered')],['Fueras de juego',tot('offsides')],['Amarillas',tot('yellowCards')],['Rojas',tot('redCards')]];
     const cols=[['starts','Tit.','Partidos de titular'],['totalGoals','G','Goles'],['goalAssists','A','Asistencias'],['totalShots','Tiros','Tiros'],['shotsOnTarget','Puerta','Tiros a puerta'],['yellowCards','TA','Tarjetas amarillas'],['redCards','TR','Tarjetas rojas']].filter(c=>ix(c[0])>=0);
-    h+=`<section class="fsec"><div class="fhead"><h3>Esta temporada <small>todas las competiciones</small></h3></div>
+    h+=`<section class="fsec"><div class="fhead"><h3>Temporada ${esc(ssn||'actual')} <small>todas las competiciones (${cur.map(r=>esc(String(r.displayName).replace(ssn+' ',''))).join(', ')})</small></h3></div>
       <div class="tiles">${tiles.map(([l,x])=>`<div class="tile"><b>${x}</b><span>${l}</span></div>`).join('')}</div>
       <div class="card lt"><h3>Por competición</h3><div class="tw"><table><tr><th class="tl">Competición</th>${cols.map(([,l,t],i)=>`<th${i>2?' class="o"':''} title="${t}">${l}</th>`).join('')}</tr>
-      ${rows.map(r=>`<tr><td class="tl"><span class="tn">${imgTag(teamLogo(r.teamId))}<span>${esc(r.displayName)}</span></span></td>${cols.map(([k],i)=>`<td${i>2?' class="o"':''}>${val(r,k)}</td>`).join('')}</tr>`).join('')}
+      ${[...cur,...rows.filter(r=>!cur.includes(r))].map(r=>`<tr${cur.includes(r)?'':' class="old" title="De la temporada anterior: no cuenta en el total"'}><td class="tl"><span class="tn">${imgTag(teamLogo(r.teamId))}<span>${esc(r.displayName)}</span></span></td>${cols.map(([k],i)=>`<td${i>2?' class="o"':''}>${val(r,k)}</td>`).join('')}</tr>`).join('')}
       </table></div></div></section>`;
   }
 
