@@ -333,7 +333,8 @@ footer a{color:inherit}
 .pbar i{display:grid;place-items:center;font:700 14px Barlow,sans-serif;font-style:normal;color:#fff;min-width:0;overflow:hidden;white-space:nowrap}
 .pbar .a{background:#1f7a46}.pbar .d{background:#8a948d}.pbar .b{background:#2f5fa8}
 .plab{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-bottom:10px}
-.antxt{margin:0;padding-left:20px;line-height:1.55}.antxt li{margin:4px 0}
+.antxt{margin:0;padding-left:20px;line-height:1.55}
+.anhi{list-style:none;margin:0;padding:0}.anhi li{display:flex;gap:10px;padding:6px 0;border-top:1px solid var(--line);line-height:1.4}.anhi li:first-child{border-top:0}.anhi span{flex:none;width:22px;text-align:center}.antxt li{margin:4px 0}
 .anc td{padding:7px 6px}.anc .va{text-align:right;width:30%;font-weight:600}.anc .vb{text-align:left;width:30%;font-weight:600}
 .anc .lab{text-align:center;color:var(--mute);font-size:13px}.anc .best{color:var(--pitch)}
 .anc .form{display:inline-flex;margin:0}.anc .form i{width:24px;height:24px;font-size:13px;border-radius:5px}
@@ -350,6 +351,7 @@ footer a{color:inherit}
 .yrank .n{font-weight:600;min-width:0}.yrank small{display:block;font-weight:400;color:var(--mute);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .yrank b{font:800 26px/1 "Barlow Condensed",sans-serif}
 .ytab{width:100%;border-collapse:collapse}.ytab td{padding:7px 4px;border-top:1px solid var(--line)}.ytab tr:first-child td{border-top:0}
+.ytab .yc{display:block;font-size:12px;color:var(--mute)}
 .ytab .ps{width:80px;color:var(--mute);font-variant-numeric:tabular-nums}
 .palm{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
 .pt{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
@@ -1518,23 +1520,51 @@ $('sout').addEventListener('click',e=>{
 // Solo se cuentan competiciones oficiales de esta lista. En las nacionales se exige que el campeón sea de ese país,
 // porque Wikidata tiene algún error (p. ej. el Real Madrid como campeón de la MLS).
 // Formato: [QID, nombre, zona, d = competición nacional]
+// Formato: [QID, nombre, grupo del selector, d = competición nacional, categoría: int (clubes, internacional), sel (selecciones), eu/am/as/af (nacionales por continente)]
 const TROPHIES=[
-  ['Q18756','Champions League','UEFA'],['Q18760','Europa League','UEFA'],['Q59365764','Conference League','UEFA'],['Q484028','Supercopa de Europa','UEFA'],
-  ['Q223366','Mundial de Clubes','FIFA'],['Q182473','Copa Intercontinental','FIFA'],
-  ['Q19317','Copa del Mundo','Selecciones'],['Q260858','Eurocopa','Selecciones'],['Q15980635','Liga de las Naciones','Selecciones'],['Q178750','Copa América','Selecciones'],
-  ['Q83145','Copa Africana de Naciones','Selecciones'],['Q157894','Copa de Asia','Selecciones'],['Q189327','Copa Oro','Selecciones'],
-  ['Q324867','LALIGA','España',1],['Q483794','Copa del Rey','España',1],['Q485997','Supercopa de España','España',1],
-  ['Q9448','Premier League','Inglaterra',1],['Q11151','FA Cup','Inglaterra',1],['Q11152','Copa de la Liga','Inglaterra',1],['Q189188','Community Shield','Inglaterra',1],
-  ['Q15804','Serie A','Italia',1],['Q169918','Copa de Italia','Italia',1],['Q19618','Supercopa de Italia','Italia',1],
-  ['Q82595','Bundesliga','Alemania',1],['Q150880','Copa de Alemania','Alemania',1],['Q156973','Supercopa de Alemania','Alemania',1],
-  ['Q13394','Ligue 1','Francia',1],['Q212412','Copa de Francia','Francia',1],['Q653544','Supercopa de Francia','Francia',1],
-  ['Q167541','Eredivisie','Países Bajos',1],['Q216858','Copa de los Países Bajos','Países Bajos',1],
-  ['Q182994','Primeira Liga','Portugal',1],['Q29224','Copa de Portugal','Portugal',1],
-  ['Q216022','Liga de Bélgica','Bélgica',1],['Q14377162','Premiership escocesa','Escocia',1],['Q485568','Superliga de Turquía','Turquía',1],
-  ['Q184795','Copa Libertadores','CONMEBOL'],['Q60585','Copa Sudamericana','CONMEBOL'],['Q734296','Recopa Sudamericana','CONMEBOL'],
-  ['Q223170','Primera División de Argentina','Argentina',1],['Q206813','Brasileirão','Brasil',1],['Q843989','Copa de Brasil','Brasil',1],
-  ['Q83335','Concacaf Champions Cup','Concacaf'],['Q577698','MLS Cup','Estados Unidos',1],['Q764690','Liga MX','México',1],
-  ['Q193041','Champions League asiática','Asia'],['Q255633','Liga Profesional Saudí','Asia',1],['Q219261','Champions League africana','África'],
+  ['Q18756','Champions League','Internacional · clubes',0,'int'],['Q18760','Europa League','Internacional · clubes',0,'int'],['Q59365764','Conference League','Internacional · clubes',0,'int'],
+  ['Q484028','Supercopa de Europa','Internacional · clubes',0,'int'],['Q40241','Recopa de Europa (1960–99)','Internacional · clubes',0,'int'],['Q245375','Copa de Ferias (1955–71)','Internacional · clubes',0,'int'],
+  ['Q223366','Mundial de Clubes','Internacional · clubes',0,'int'],['Q182473','Copa Intercontinental','Internacional · clubes',0,'int'],
+  ['Q184795','Copa Libertadores','Internacional · clubes',0,'int'],['Q60585','Copa Sudamericana','Internacional · clubes',0,'int'],['Q734296','Recopa Sudamericana','Internacional · clubes',0,'int'],
+  ['Q83335','Concacaf Champions Cup','Internacional · clubes',0,'int'],['Q193041','Champions League asiática','Internacional · clubes',0,'int'],['Q291808','Champions League Two asiática','Internacional · clubes',0,'int'],
+  ['Q219261','Champions League africana','Internacional · clubes',0,'int'],['Q909863','Copa Confederación CAF','Internacional · clubes',0,'int'],['Q648474','Champions League de Oceanía','Internacional · clubes',0,'int'],
+  ['Q19317','Copa del Mundo','Selecciones',0,'sel'],['Q260858','Eurocopa','Selecciones',0,'sel'],['Q15980635','Liga de las Naciones','Selecciones',0,'sel'],['Q178750','Copa América','Selecciones',0,'sel'],
+  ['Q83145','Copa Africana de Naciones','Selecciones',0,'sel'],['Q157894','Copa de Asia','Selecciones',0,'sel'],['Q189327','Copa Oro','Selecciones',0,'sel'],['Q213070','Copa de Naciones de la OFC','Selecciones',0,'sel'],
+  ['Q171789','Copa Confederaciones','Selecciones',0,'sel'],['Q105492332','Juegos Olímpicos','Selecciones',0,'sel'],['Q595275','Finalissima','Selecciones',0,'sel'],
+  ['Q324867','LALIGA','España',1,'eu'],['Q483794','Copa del Rey','España',1,'eu'],['Q485997','Supercopa de España','España',1,'eu'],
+  ['Q9448','Premier League','Inglaterra',1,'eu'],['Q11151','FA Cup','Inglaterra',1,'eu'],['Q11152','Copa de la Liga','Inglaterra',1,'eu'],['Q189188','Community Shield','Inglaterra',1,'eu'],
+  ['Q15804','Serie A','Italia',1,'eu'],['Q169918','Copa de Italia','Italia',1,'eu'],['Q19618','Supercopa de Italia','Italia',1,'eu'],
+  ['Q82595','Bundesliga','Alemania',1,'eu'],['Q150880','Copa de Alemania','Alemania',1,'eu'],['Q156973','Supercopa de Alemania','Alemania',1,'eu'],
+  ['Q13394','Ligue 1','Francia',1,'eu'],['Q212412','Copa de Francia','Francia',1,'eu'],['Q653544','Supercopa de Francia','Francia',1,'eu'],
+  ['Q167541','Eredivisie','Países Bajos',1,'eu'],['Q216858','Copa de los Países Bajos','Países Bajos',1,'eu'],
+  ['Q182994','Primeira Liga','Portugal',1,'eu'],['Q29224','Copa de Portugal','Portugal',1,'eu'],
+  ['Q216022','Liga de Bélgica','Bélgica',1,'eu'],['Q736856','Copa de Bélgica','Bélgica',1,'eu'],
+  ['Q14377162','Premiership','Escocia',1,'eu'],['Q308822','Copa de Escocia','Escocia',1,'eu'],
+  ['Q485568','Superliga','Turquía',1,'eu'],['Q752145','Copa de Turquía','Turquía',1,'eu'],
+  ['Q219592','Bundesliga austriaca','Austria',1,'eu'],['Q293790','Copa de Austria','Austria',1,'eu'],
+  ['Q204752','Superliga danesa','Dinamarca',1,'eu'],['Q750605','Copa de Dinamarca','Dinamarca',1,'eu'],
+  ['Q201671','Eliteserien','Noruega',1,'eu'],['Q617335','Copa de Noruega','Noruega',1,'eu'],
+  ['Q202243','Allsvenskan','Suecia',1,'eu'],['Q750585','Copa de Suecia','Suecia',1,'eu'],
+  ['Q235114','Superliga griega','Grecia',1,'eu'],['Q1122820','Copa de Grecia','Grecia',1,'eu'],
+  ['Q182165','Liga Premier rusa','Rusia',1,'eu'],['Q326160','Copa de Rusia','Rusia',1,'eu'],
+  ['Q202699','Superliga suiza','Suiza',1,'eu'],['Q658806','Copa de Suiza','Suiza',1,'eu'],
+  ['Q217016','Primera Liga checa','Chequia',1,'eu'],['Q44763','Ekstraklasa','Polonia',1,'eu'],['Q162604','HNL','Croacia',1,'eu'],['Q235307','SuperLiga serbia','Serbia',1,'eu'],
+  ['Q155965','Primera División chipriota','Chipre',1,'eu'],['Q831202','Premier Division irlandesa','Irlanda',1,'eu'],
+  ['Q223170','Primera División','Argentina',1,'am'],['Q531635','Copa Argentina','Argentina',1,'am'],
+  ['Q206813','Brasileirão','Brasil',1,'am'],['Q843989','Copa de Brasil','Brasil',1,'am'],
+  ['Q764690','Liga MX','México',1,'am'],['Q1130376','Copa MX','México',1,'am'],
+  ['Q577698','MLS Cup','Estados Unidos',1,'am'],['Q27192','U.S. Open Cup','Estados Unidos',1,'am'],
+  ['Q606832','Primera División','Chile',1,'am'],['Q1130037','Copa Chile','Chile',1,'am'],
+  ['Q1033349','Primera A','Colombia',1,'am'],['Q287453','Primera División','Uruguay',1,'am'],['Q2289847','Serie A','Ecuador',1,'am'],['Q954911','Primera División','Paraguay',1,'am'],
+  ['Q606652','Primera División','Perú',1,'am'],['Q1033339','Primera División','Venezuela',1,'am'],['Q1139408','Primera División','Costa Rica',1,'am'],
+  ['Q1418739','Liga Nacional','Honduras',1,'am'],['Q1536706','Liga Nacional','Guatemala',1,'am'],
+  ['Q255633','Liga Profesional Saudí','Arabia Saudí',1,'as'],['Q1187210','Copa del Rey saudí','Arabia Saudí',1,'as'],
+  ['Q276445','J1 League','Japón',1,'as'],['Q609289','Copa del Emperador','Japón',1,'as'],
+  ['Q209318','Superliga china','China',1,'as'],['Q1324507','Copa de China','China',1,'as'],
+  ['Q2386334','K League 1','Corea del Sur',1,'as'],['Q219586','A-League','Australia',1,'as'],['Q16056350','Superliga india','India',1,'as'],
+  ['Q5334350','Liga Profesional','Emiratos Árabes',1,'as'],['Q60681','Qatar Stars League','Catar',1,'as'],['Q194641','Liga del Golfo Pérsico','Irán',1,'as'],['Q1874074','Thai League 1','Tailandia',1,'as'],
+  ['Q680619','Liga Premier egipcia','Egipto',1,'af'],['Q2084827','Copa de Egipto','Egipto',1,'af'],
+  ['Q570246','Botola Pro','Marruecos',1,'af'],['Q794235','Ligue 1 tunecina','Túnez',1,'af'],['Q647746','Ligue 1 argelina','Argelia',1,'af'],
 ];
 // Premios individuales (P166 con fecha P585)
 const AWARDS=[['Q166177','Balón de Oro'],['Q28156245','The Best FIFA'],['Q182529','Jugador Mundial de la FIFA (1991–2009)'],['Q260117','Mejor jugador de la UEFA'],
@@ -1544,8 +1574,8 @@ const TR=new Map(TROPHIES.map(t=>[t[0],t])),AW=new Map(AWARDS);
 const WD='https://query.wikidata.org/sparql?format=json&query=';
 const wq=async q=>{const r=await fetch(WD+encodeURIComponent(q),{headers:{Accept:'application/sparql-results+json'}});if(!r.ok)throw new Error(r.status);return (await r.json()).results.bindings};
 const qv=x=>x?.value??'',qid=x=>qv(x).split('/').pop();
-// países que juegan en la liga de otro: Mónaco en la francesa (Q235→Q142) y Canadá en la MLS (Q16→Q30)
-const CTRY={Q235:'Q142',Q16:'Q30'};
+// países que juegan en la liga de otro: Mónaco en la francesa (Q235→Q142), Canadá en la MLS (Q16→Q30)…
+const CTRY={Q235:'Q142',Q16:'Q30',Q664:'Q408',Q347:'Q39'}; // + Nueva Zelanda en la A-League y Liechtenstein en Suiza
 const sameCountry=(a,b)=>{const x=qid(a),y=qid(b);return !x||(CTRY[x]||x)===(CTRY[y]||y)};
 const TR_TTL=7*24*3600e3;
 // caché de 7 días en localStorage (fm-tr:<clave>)
@@ -1555,6 +1585,7 @@ async function wqCached(key,q){
   try{localStorage.setItem('fm-tr:'+key,JSON.stringify({t:Date.now(),v}))}catch(e){}
   return v;
 }
+try{for(const k of Object.keys(localStorage))if(k.startsWith('fm-tr:c:'))localStorage.removeItem(k)}catch(e){} // caché antigua, muy grande
 try{for(const k of Object.keys(localStorage))if(k.startsWith('fm-tr:')&&Date.now()-(JSON.parse(localStorage.getItem(k))?.t||0)>TR_TTL)localStorage.removeItem(k)}catch(e){}
 // nombres más cortos: «Real Madrid Club de Fútbol» → «Real Madrid», «selección de fútbol de Francia» → «Francia»
 const shortClub=n=>String(n||'').replace(/^selecci[oó]n (absoluta )?de f[uú]tbol (masculina )?de (la |los |las )?/i,'').replace(/^selecci[oó]n de /i,'')
@@ -1566,22 +1597,38 @@ const fixDate=(s,end)=>{if(!s)return null;const d=new Date(s);if(isNaN(d))return
   // fecha con precisión de año (1 de enero): un fichaje empieza en verano y termina al acabar la temporada
   if(/-01-01T00:00:00/.test(s))return new Date(d.getUTCFullYear(),end?5:6,end?30:1);return d};
 
-// Campeones de una competición: [{tag, d, w, wn, wesp?}]
-async function compWinners(q){
-  const t=TR.get(q);
-  const rows=await wqCached('c:'+q,`SELECT ?s ?sLabel ?d1 ?d2 ?w ?wLabel ?wc ?cc WHERE { ?s wdt:P3450 wd:${q}; wdt:P1346 ?w.
-    OPTIONAL{?s wdt:P580 ?d1} OPTIONAL{?s wdt:P585 ?d2} OPTIONAL{?w wdt:P17 ?wc} OPTIONAL{wd:${q} wdt:P17 ?cc}
-    SERVICE wikibase:label{bd:serviceParam wikibase:language "es,en"} }`);
-  const by=new Map();
-  for(const r of rows){
-    if(t?.[3]&&qv(r.cc)&&!sameCountry(r.wc,r.cc))continue; // nacional: campeón de otro país = error de datos
-    if(isWomen('',qv(r.wLabel)))continue; // sin fútbol femenino (algún equipo femenino aparece como campeón)
-    const d=qv(r.d1)||qv(r.d2),tag=seasonTag(qv(r.sLabel),d),k=tag+'|'+qid(r.w);
-    if(!by.has(k))by.set(k,{tag,d:d?new Date(d):null,w:qid(r.w),wn:shortClub(qv(r.wLabel))});
+// Campeones de una o varias competiciones. Cada competición se guarda aparte y compacta (fm-tr:w:<QID> = [[tag, fecha, QID campeón, nombre]])
+// porque la respuesta de Wikidata pesa mucho; las que faltan se piden en tandas de 12 (unos 5–10 s cada una).
+const TWQ=q=>`SELECT ?c ?s ?sLabel ?d1 ?d2 ?w ?wLabel ?wc ?cc WHERE { VALUES ?c {${q.map(x=>'wd:'+x).join(' ')}} ?s wdt:P3450 ?c; wdt:P1346 ?w.
+    OPTIONAL{?s wdt:P580 ?d1} OPTIONAL{?s wdt:P585 ?d2} OPTIONAL{?w wdt:P17 ?wc} OPTIONAL{?c wdt:P17 ?cc}
+    SERVICE wikibase:label{bd:serviceParam wikibase:language "es,en"} }`;
+const twGet=q=>{try{const c=JSON.parse(localStorage.getItem('fm-tr:w:'+q)||'null');if(c&&Date.now()-c.t<TR_TTL)return c.v}catch(e){}return null};
+const twMem=new Map();
+async function compWinnersMany(qs,prog){
+  const out=new Map(),miss=[];
+  for(const q of qs){const v=twMem.get(q)||twGet(q);if(v){twMem.set(q,v);out.set(q,v)}else miss.push(q)}
+  let done=qs.length-miss.length;prog?.(done,qs.length);
+  for(let i=0;i<miss.length;i+=12){
+    const g=miss.slice(i,i+12);let rows;
+    try{rows=await wq(TWQ(g))}catch(e){try{await new Promise(r=>setTimeout(r,1500));rows=await wq(TWQ(g))}catch(e2){rows=null}}
+    if(rows){
+      const by=new Map(g.map(q=>[q,new Map()]));
+      for(const r of rows){
+        const c=qid(r.c),t=TR.get(c);
+        if(t?.[3]&&qv(r.cc)&&!sameCountry(r.wc,r.cc))continue; // nacional: campeón de otro país = error de datos
+        if(isWomen('',qv(r.wLabel)))continue; // sin fútbol femenino
+        const d=qv(r.d1)||qv(r.d2),tag=seasonTag(qv(r.sLabel),d),k=tag+'|'+qid(r.w);
+        if(!by.get(c).has(k))by.get(c).set(k,[tag,d?d.slice(0,10):'',qid(r.w),shortClub(qv(r.wLabel))]);
+      }
+      for(const [q,m] of by){const v=[...m.values()];twMem.set(q,v);out.set(q,v);try{localStorage.setItem('fm-tr:w:'+q,JSON.stringify({t:Date.now(),v}))}catch(e){}}
+    }
+    done+=g.length;prog?.(done,qs.length);
   }
-  // si la misma temporada tiene varias filas (fases, finales…) se queda una por campeón
-  return [...by.values()].sort((a,b)=>(b.d||0)-(a.d||0)||b.tag.localeCompare(a.tag));
+  return out;
 }
+// [{c, tag, d, w, wn}] ordenados del más reciente al más antiguo
+const twList=(q,v)=>(v||[]).map(([tag,d,w,wn])=>({c:q,tag,d:d?new Date(d):null,w,wn}));
+async function compWinners(q){const m=await compWinnersMany([q]);if(!m.has(q))throw new Error('wikidata');return twList(q,m.get(q)).sort((a,b)=>(b.d||0)-(a.d||0)||b.tag.localeCompare(a.tag))}
 async function awardWinners(q){
   const rows=await wqCached('a2:'+q,`SELECT ?p ?pLabel ?t ?esp ?flag WHERE { ?p p:P166 ?st. ?st ps:P166 wd:${q}; pq:P585 ?t. FILTER NOT EXISTS{?p wdt:P21 wd:Q6581072}
     OPTIONAL{?p wdt:P3681 ?esp} SERVICE wikibase:label{bd:serviceParam wikibase:language "es,en"} }`);
@@ -1596,7 +1643,7 @@ function groupTitles(list){
   for(const x of list){const k=x.c;if(!by.has(k))by.set(k,new Map());by.get(k).set(x.tag,x)}
   return TROPHIES.filter(t=>by.has(t[0])).map(t=>({t,items:[...by.get(t[0]).values()].sort((a,b)=>(a.d||0)-(b.d||0))}));
 }
-const palmHTML=(groups,empty)=>groups.length?`<div class="palm">${groups.map(({t,items})=>`<div class="pt"><b>${items.length}</b><span><span class="n">${esc(t[1])}</span><small>${esc(items.map(x=>x.tag).join(', '))}</small></span></div>`).join('')}</div>`
+const palmHTML=(groups,empty)=>groups.length?`<div class="palm">${groups.map(({t,items})=>`<div class="pt"><b>${items.length}</b><span><span class="n">${esc(trName(t))}</span><small>${esc(items.map(x=>x.tag).join(', '))}</small></span></div>`).join('')}</div>`
   :`<p class="meta">${empty}</p>`;
 
 // Palmarés de un equipo de ESPN: su club en Wikidata se deduce de sus jugadores (ID de ESPN, P3681, y club actual)
@@ -1639,35 +1686,53 @@ const ys={view:'comp',comp:'Q18756',award:'Q166177',q:''};
 try{const s=JSON.parse(localStorage.getItem('fm-prefs')||'{}');if(s.yview)ys.view=s.yview;if(s.ycomp)ys.comp=s.ycomp;if(s.yaward)ys.award=s.yaward}catch(e){}
 const saveYs=()=>{try{const s=JSON.parse(localStorage.getItem('fm-prefs')||'{}');Object.assign(s,{yview:ys.view,ycomp:ys.comp,yaward:ys.award});localStorage.setItem('fm-prefs',JSON.stringify(s))}catch(e){}};
 ys.view=fillSel('yview',[['comp','Ver: competiciones'],['award','Ver: premios individuales']],ys.view);
+// grupos «Todas…» del selector de competiciones
+const TALL=[['all','Todas las competiciones',()=>true],['all:int','Todas · internacionales de clubes',t=>t[4]==='int'],['all:sel','Todas · selecciones',t=>t[4]==='sel'],
+  ['all:eu','Todas · ligas y copas de Europa',t=>t[4]==='eu'],['all:am','Todas · ligas y copas de América',t=>t[4]==='am'],['all:as','Todas · ligas y copas de Asia y Oceanía',t=>t[4]==='as'],['all:af','Todas · ligas y copas de África',t=>t[4]==='af']];
 {const zs=[...new Set(TROPHIES.map(t=>t[2]))];
- $('ycomp').innerHTML=zs.map(z=>`<optgroup label="${esc(z)}">${TROPHIES.filter(t=>t[2]===z).map(t=>`<option value="${t[0]}">${esc(t[1])}</option>`).join('')}</optgroup>`).join('');
- if(!TR.has(ys.comp))ys.comp='Q18756';$('ycomp').value=ys.comp;}
+ $('ycomp').innerHTML=`<optgroup label="Todas">${TALL.map(([v,n])=>`<option value="${v}">${esc(n)}</option>`).join('')}</optgroup>`
+   +zs.map(z=>`<optgroup label="${esc(z)}">${TROPHIES.filter(t=>t[2]===z).map(t=>`<option value="${t[0]}">${esc(t[1])}${t[3]?' ('+esc(z)+')':''}</option>`).join('')}</optgroup>`).join('');
+ if(!TR.has(ys.comp)&&!TALL.some(x=>x[0]===ys.comp))ys.comp='Q18756';$('ycomp').value=ys.comp;}
 ys.award=fillSel('yaward',AWARDS,ys.award);
 let ysBusy=0;
+const trName=t=>t[1]+(t[3]?' ('+t[2]+')':'');
 async function renderTrophies(){
   const award=ys.view==='award',key=award?ys.award:ys.comp,my=++ysBusy;
   $('ycomp').hidden=award;$('yaward').hidden=!award;
-  const name=award?AW.get(key):TR.get(key)?.[1];
+  const grp=!award&&TALL.find(x=>x[0]===key);
+  const name=award?AW.get(key):grp?grp[1]:trName(TR.get(key)||['',key]);
   $('ystatus').textContent=`Cargando ${name}…`;$('yload').style.display='block';$('yout').innerHTML='';
+  const bar=$('yload').firstElementChild;bar.style.width='100%';
   let list;
-  try{list=award?await awardWinners(key):await compWinners(key)}catch(e){list=null}
+  try{
+    if(award)list=await awardWinners(key);
+    else if(grp){
+      // todas las competiciones del grupo, por tandas, con progreso
+      const qs=TROPHIES.filter(grp[2]).map(t=>t[0]);
+      const m=await compWinnersMany(qs,(d,n)=>{if(my!==ysBusy)return;bar.style.width=Math.max(4,d/n*100)+'%';$('ystatus').textContent=`Cargando ${name}: ${d} de ${n} competiciones… (la primera vez tarda un poco; luego queda guardado 7 días)`});
+      list=[...m].flatMap(([q,v])=>twList(q,v)).sort((a,b)=>(b.d||0)-(a.d||0));
+      if(!m.size)list=null;
+    }else list=await compWinners(key);
+  }catch(e){list=null}
   if(my!==ysBusy)return;
   $('yload').style.display='none';
   if(!list){$('ystatus').textContent='No se ha podido conectar con Wikidata. Vuelve a intentarlo en un momento.';return}
-  // ranking de más títulos
-  const cnt=new Map();for(const x of list){const c=cnt.get(x.w)||{n:x.wn,esp:x.esp,k:0,ys:[]};c.k++;c.ys.push(x.tag);cnt.set(x.w,c)}
+  // ranking de más títulos (en «Todas», con el desglose por competición)
+  const cnt=new Map();
+  for(const x of list){const c=cnt.get(x.w)||{n:x.wn,esp:x.esp,k:0,ys:[],by:new Map()};c.k++;c.ys.push(x.tag);if(x.c)c.by.set(x.c,(c.by.get(x.c)||0)+1);cnt.set(x.w,c)}
   const rank=[...cnt.values()].sort((a,b)=>b.k-a.k||coll(a.n,b.n));
   const q=norm(ys.q.trim()),hit=n=>!q||norm(n).includes(q);
-  $('yTot').textContent=list.length;$('yWin').textContent=rank.length;$('yTop').textContent=rank[0]?.k??'–';
-  $('ystatus').textContent=list.length?`${name} · ${list.length} ${award?'ediciones':'títulos'} · ${rank.length} ${award?'ganadores':'campeones'} distintos · datos de Wikidata (pueden faltar los años más recientes)`:`Wikidata no tiene campeones de ${name}.`;
+  $('yTot').textContent=list.length.toLocaleString('es-ES');$('yWin').textContent=rank.length.toLocaleString('es-ES');$('yTop').textContent=rank[0]?.k??'–';
+  $('ystatus').textContent=list.length?`${name} · ${list.length.toLocaleString('es-ES')} ${award?'ediciones':'títulos'} · ${rank.length.toLocaleString('es-ES')} ${award?'ganadores':'campeones'} distintos${grp?` · ${new Set(list.map(x=>x.c)).size} competiciones`:''} · datos de Wikidata (pueden faltar los años más recientes)`:`Wikidata no tiene campeones de ${name}.`;
   if(!list.length)return;
-  let rk=0;rank.forEach((c,i)=>{c.rk=i&&rank[i-1].k===c.k?rank[i-1].rk:i+1});
+  rank.forEach((c,i)=>{c.rk=i&&rank[i-1].k===c.k?rank[i-1].rk:i+1});
   const lnk=(x,txt)=>x.esp?`<button class="lnk" data-pid="${esc(x.esp)}" data-pn="${esc(x.n||x.wn)}">${txt}</button>`:txt;
+  const detail=c=>grp?[...c.by].sort((a,b)=>b[1]-a[1]).map(([k,n])=>`${n} ${TR.get(k)?.[1]||''}`).join(' · '):c.ys.slice(0,8).join(', ')+(c.ys.length>8?'…':'');
   const rk2=rank.filter(c=>hit(c.n));
-  const last=list.filter(x=>hit(x.wn));
+  const last=list.filter(x=>hit(x.wn)).slice(0,grp&&!q?150:9999);
   $('yout').innerHTML=`<div class="cols">
-    <div class="card"><h3>Más ${award?'premios':'títulos'}</h3>${rk2.length?`<ol class="yrank">${rk2.slice(0,q?999:25).map(c=>`<li class="${c.rk<=3?'p'+c.rk:''}"><span class="rk">${c.rk}</span><span class="n">${lnk(c,esc(c.n))}<small>${esc(c.ys.slice(0,8).join(', '))}${c.ys.length>8?'…':''}</small></span><b>${c.k}</b></li>`).join('')}</ol>`:'<p class="meta">Ninguno con ese nombre.</p>'}</div>
-    <div class="card"><h3>${award?'Ganadores por año':'Campeones por temporada'}</h3>${last.length?`<table class="ytab">${last.map(x=>`<tr><td class="ps">${esc(x.tag)}</td><td>${lnk(x,esc(x.wn))}</td></tr>`).join('')}</table>`:'<p class="meta">Ninguno con ese nombre.</p>'}</div>
+    <div class="card"><h3>Más ${award?'premios':'títulos'}${grp?' <small>suma de todas las competiciones del filtro</small>':''}</h3>${rk2.length?`<ol class="yrank">${rk2.slice(0,q?999:grp?50:25).map(c=>`<li class="${c.rk<=3?'p'+c.rk:''}"><span class="rk">${c.rk}</span><span class="n">${lnk(c,esc(c.n))}<small title="${esc(detail(c))}">${esc(detail(c))}</small></span><b>${c.k}</b></li>`).join('')}</ol>`:'<p class="meta">Ninguno con ese nombre.</p>'}</div>
+    <div class="card"><h3>${award?'Ganadores por año':grp?'Últimos campeones':'Campeones por temporada'}</h3>${last.length?`<table class="ytab">${last.map(x=>`<tr><td class="ps">${esc(x.tag)}</td><td>${lnk(x,esc(x.wn))}${grp?`<small class="yc">${esc(trName(TR.get(x.c)||['','']))}</small>`:''}</td></tr>`).join('')}</table>`:'<p class="meta">Ninguno con ese nombre.</p>'}</div>
   </div>`;
 }
 $('yview').addEventListener('change',e=>{ys.view=e.target.value;saveYs();renderTrophies()});
@@ -1693,7 +1758,7 @@ async function loadPlayerPalm(){
   if(!r){el.insertAdjacentHTML('beforeend','<p class="meta">No se ha podido conectar con Wikidata.</p>');return}
   const tot=r.groups.reduce((t,g)=>t+g.items.length,0);
   el.querySelector('small').textContent=`${tot} títulos con sus equipos · ${r.awards.reduce((t,a)=>t+Math.max(1,a.ys.size),0)} premios individuales · Wikidata`;
-  el.insertAdjacentHTML('beforeend',(r.groups.length?`<div class="palm">${r.groups.map(({t,items})=>`<div class="pt"><b>${items.length}</b><span><span class="n">${esc(t[1])}</span><small>${esc(items.map(x=>x.tag+(x.team?' ('+x.team+')':'')).join(', '))}</small></span></div>`).join('')}</div>`:'<p class="meta">Wikidata no tiene títulos de este jugador con sus equipos.</p>')
+  el.insertAdjacentHTML('beforeend',(r.groups.length?`<div class="palm">${r.groups.map(({t,items})=>`<div class="pt"><b>${items.length}</b><span><span class="n">${esc(trName(t))}</span><small>${esc(items.map(x=>x.tag+(x.team?' ('+x.team+')':'')).join(', '))}</small></span></div>`).join('')}</div>`:'<p class="meta">Wikidata no tiene títulos de este jugador con sus equipos.</p>')
     +(r.awards.length?`<div class="awd">${r.awards.map(a=>`<span>🏅 ${esc(a.n)}${a.ys.size?` <b>${[...a.ys].sort().join(', ')}</b>`:''}</span>`).join('')}</div>`:''));
 }
 
@@ -1733,7 +1798,7 @@ function teamForm(id,list){
     const o=f>a?'V':f<a?'D':'E';r[o==='V'?'w':o==='E'?'d':'l']++;r[(home?'h':'a')+(o==='V'?'w':o==='E'?'d':'l')]++;
     r.last.push({o,f,a,op:op.n,ol:op.l,home,d:m.start,lg:m.league});
   }
-  r.last=r.last.slice(-5).reverse();
+  r.all=r.last.slice();r.last=r.last.slice(-5).reverse();
   r.gfp=r.pj?r.gf/r.pj:0;r.gap=r.pj?r.ga/r.pj:0;r.ppm=r.pj?(r.w*3+r.d)/r.pj:0;
   r.f5=r.last.reduce((t,x)=>t+(x.o==='V'?3:x.o==='E'?1:0),0);
   return r;
@@ -1817,11 +1882,33 @@ async function runAnalysis(){
     <div class="plab"><span>Gana ${nA}</span><span>Empate</span><span>Gana ${nB}</span></div>
     <div class="tiles"><div class="tile"><b>${P.score[0]}-${P.score[1]}</b><span>resultado más probable</span></div><div class="tile"><b>${nf(la)}</b><span>goles esperados ${nA}</span></div><div class="tile"><b>${nf(lb)}</b><span>goles esperados ${nB}</span></div>
       <div class="tile"><b>${Math.round(P.o25*100)} %</b><span>más de 2,5 goles</span></div><div class="tile"><b>${Math.round(P.btts*100)} %</b><span>marcan los dos</span></div></div></div>
+  <div class="cols">${[[A,FA,SA,GA],[B,FB,SB,GB]].map(([T,F,S,G])=>{const h=highlights(T,F,S,G);return `<div class="card"><h3>A destacar de ${esc(T.n)}</h3>${h.length?`<ul class="anhi">${h.map(([i,t])=>`<li><span>${i}</span>${esc(t)}</li>`).join('')}</ul>`:'<p class="meta">Sin datos suficientes esta temporada.</p>'}</div>`}).join('')}</div>
   <div class="card"><h3>Análisis</h3><ul class="antxt">${txt.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>
   <div class="card lt"><h3>Comparación <small>temporada actual, todas las competiciones</small></h3><div class="tw"><table class="anc"><tr><th class="va">${nA}</th><th></th><th class="vb">${nB}</th></tr>
     <tr><td class="va">${form(FA)}</td><td class="lab">Últimos 5 (más reciente primero)</td><td class="vb">${form(FB)}</td></tr>${cmp.map(cmpRow).join('')}</table></div></div>
   <div class="cols"><div class="card"><h3>Goleadores de ${nA} <small>en liga</small></h3>${sc(GA)}</div><div class="card"><h3>Goleadores de ${nB} <small>en liga</small></h3>${sc(GB)}</div></div>
   <div class="card lt"><h3>Enfrentamientos directos <small>${h2h.length?`últimos ${h2h.length} · desde ${h2h.at(-1).start.getFullYear()}`:'ninguno en las últimas cinco temporadas'}</small></h3>${h2h.length?`<div class="tw"><table>${h2h.slice(0,12).map(m=>`<tr><td class="dt ps">${m.start.toLocaleDateString('es-ES',{day:'numeric',month:'short',year:'numeric'})}</td><td class="tl">${esc(m.home.n)}</td><td><b>${esc(m.home.s)}-${esc(m.away.s)}</b></td><td class="tl">${esc(m.away.n)}</td><td class="tl o meta">${esc(m.league)}</td></tr>`).join('')}</table></div>`:''}</div>`;
+}
+// Datos a destacar de un equipo: rachas, récords de la temporada, su goleador y su situación en la tabla
+function highlights(T,F,S,G){
+  const out=[],A=F.all||[];if(!A.length)return out;
+  const run=f=>{let n=0;for(let i=A.length-1;i>=0&&f(A[i]);i--)n++;return n};
+  const wins=run(x=>x.o==='V'),unb=run(x=>x.o!=='D'),nowin=run(x=>x.o!=='V'),scored=run(x=>x.f>0),cs=run(x=>!x.a);
+  if(wins>=3)out.push(['🔥',`Lleva ${wins} victorias seguidas.`]);
+  else if(unb>=5)out.push(['🛡️',`Encadena ${unb} partidos sin perder.`]);
+  else if(nowin>=3)out.push(['⚠️',`Suma ${nowin} partidos seguidos sin ganar.`]);
+  if(scored>=6)out.push(['⚽',`Ha marcado en sus últimos ${scored} partidos.`]);
+  if(cs>=3)out.push(['🧤',`${cs} partidos seguidos sin encajar.`]);
+  if(F.hl===0&&F.hw+F.hd>=4)out.push(['🏟️',`Sigue invicto en casa esta temporada (${F.hw}V ${F.hd}E).`]);
+  else if(F.al===0&&F.aw+F.ad>=4)out.push(['✈️',`No ha perdido fuera esta temporada (${F.aw}V ${F.ad}E).`]);
+  const big=A.reduce((b,x)=>x.f-x.a>(b?b.f-b.a:0)?x:b,null);
+  if(big&&big.f-big.a>=3)out.push(['💥',`Su mayor goleada: ${big.f}-${big.a} ${big.home?'al':'en casa del'} ${big.op} (${big.lg}).`]);
+  const bad=A.reduce((b,x)=>x.a-x.f>(b?b.a-b.f:0)?x:b,null);
+  if(bad&&bad.a-bad.f>=3)out.push(['📉',`Su peor derrota: ${bad.f}-${bad.a} ${bad.home?'ante el':'en casa del'} ${bad.op}.`]);
+  if(G?.[0]){const gf=S?.r?.gf;out.push(['🎯',`${G[0].n} es su máximo goleador en liga con ${G[0].g} goles${gf?` (el ${Math.round(G[0].g/gf*100)} % de los del equipo)`:''}.`])}
+  if(S){const r=S.r,nd=r.nd||'';out.push(['📊',r.rank===1?`Es líder de ${S.L.name} con ${r.pts} puntos.`:`Es ${r.rank}.º de ${S.L.name} con ${r.pts} puntos${nd?` (zona: ${nd})`:''}.`])}
+  if(F.pj>=5){const gpm=F.gfp,gapm=F.gap;if(gpm>=2.3)out.push(['🚀',`Uno de los ataques más potentes: ${nf(gpm)} goles por partido.`]);if(gapm<=0.8)out.push(['🧱',`Muy sólido atrás: solo ${nf(gapm)} goles encajados por partido.`]);else if(gapm>=1.8)out.push(['🕳️',`Le cuesta defender: encaja ${nf(gapm)} goles por partido.`])}
+  return out.slice(0,6);
 }
 function stdRowOf(T){const L=stds?.find(l=>l.slug===T.slug);if(!L)return null;for(const g of L.groups){const r=g.rows.find(r=>r.id===T.id);if(r)return {L,r}}return null}
 
