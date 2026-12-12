@@ -1585,7 +1585,7 @@ async function wqCached(key,q){
   try{localStorage.setItem('fm-tr:'+key,JSON.stringify({t:Date.now(),v}))}catch(e){}
   return v;
 }
-try{for(const k of Object.keys(localStorage))if(k.startsWith('fm-tr:c:'))localStorage.removeItem(k)}catch(e){} // caché antigua, muy grande
+try{for(const k of Object.keys(localStorage))if(/^fm-tr:(c|p|pt):/.test(k))localStorage.removeItem(k)}catch(e){} // cachés antiguas
 try{for(const k of Object.keys(localStorage))if(k.startsWith('fm-tr:')&&Date.now()-(JSON.parse(localStorage.getItem(k))?.t||0)>TR_TTL)localStorage.removeItem(k)}catch(e){}
 // nombres más cortos: «Real Madrid Club de Fútbol» → «Real Madrid», «selección de fútbol de Francia» → «Francia»
 const shortClub=n=>String(n||'').replace(/^selecci[oó]n (absoluta )?de f[uú]tbol (masculina )?de (la |los |las )?/i,'').replace(/^selecci[oó]n de /i,'')
@@ -1663,7 +1663,7 @@ async function teamTrophies(espnTeamId,athIds){
 async function playerTrophies(espnId){
   const id=JSON.stringify(String(espnId));
   const [tt,aw]=await Promise.all([
-    wqCached('pt:'+espnId,`SELECT ?c ?s ?sLabel ?d1 ?d2 ?w ?wLabel ?st ?en ?wc ?cc WHERE { ?p wdt:P3681 ${id}; p:P54 ?m. ?m ps:P54 ?w; pq:P580 ?st. OPTIONAL{?m pq:P582 ?en}
+    wqCached('pt2:'+espnId,`SELECT ?c ?s ?sLabel ?d1 ?d2 ?w ?wLabel ?st ?en ?b ?wc ?cc WHERE { ?p wdt:P3681 ${id}; p:P54 ?m. OPTIONAL{?p wdt:P569 ?b} ?m ps:P54 ?w; pq:P580 ?st. OPTIONAL{?m pq:P582 ?en}
       VALUES ?c {${TVALUES}} ?s wdt:P3450 ?c; wdt:P1346 ?w. OPTIONAL{?s wdt:P580 ?d1} OPTIONAL{?s wdt:P585 ?d2} OPTIONAL{?w wdt:P17 ?wc} OPTIONAL{?c wdt:P17 ?cc}
       SERVICE wikibase:label{bd:serviceParam wikibase:language "es,en"} }`),
     wqCached('pa:'+espnId,`SELECT ?a ?aLabel ?t WHERE { ?p wdt:P3681 ${id}; p:P166 ?x. ?x ps:P166 ?a. OPTIONAL{?x pq:P585 ?t}
@@ -1674,6 +1674,7 @@ async function playerTrophies(espnId){
     const ds=qv(r.d1)||qv(r.d2);if(!ds)continue;
     const d=new Date(ds),st=fixDate(qv(r.st)),en=fixDate(qv(r.en),true);
     if(!st||d<st||(en&&d>en))continue; // solo lo ganado mientras estaba en ese equipo
+    if(tooYoung(r.b,d))continue;
     list.push({c:qid(r.c),tag:seasonTag(qv(r.sLabel),ds),d,team:shortClub(qv(r.wLabel))});
   }
   const awards=new Map();
@@ -1685,7 +1686,7 @@ async function playerTrophies(espnId){
 const ys={view:'comp',comp:'Q18756',award:'Q166177',q:''};
 try{const s=JSON.parse(localStorage.getItem('fm-prefs')||'{}');if(s.yview)ys.view=s.yview;if(s.ycomp)ys.comp=s.ycomp;if(s.yaward)ys.award=s.yaward}catch(e){}
 const saveYs=()=>{try{const s=JSON.parse(localStorage.getItem('fm-prefs')||'{}');Object.assign(s,{yview:ys.view,ycomp:ys.comp,yaward:ys.award});localStorage.setItem('fm-prefs',JSON.stringify(s))}catch(e){}};
-ys.view=fillSel('yview',[['comp','Ver: competiciones'],['award','Ver: premios individuales']],ys.view);
+ys.view=fillSel('yview',[['comp','Ver: competiciones (clubes y selecciones)'],['player','Ver: jugadores con más títulos'],['award','Ver: premios individuales']],ys.view);
 // grupos «Todas…» del selector de competiciones
 const TALL=[['all','Todas las competiciones',()=>true],['all:int','Todas · internacionales de clubes',t=>t[4]==='int'],['all:sel','Todas · selecciones',t=>t[4]==='sel'],
   ['all:eu','Todas · ligas y copas de Europa',t=>t[4]==='eu'],['all:am','Todas · ligas y copas de América',t=>t[4]==='am'],['all:as','Todas · ligas y copas de Asia y Oceanía',t=>t[4]==='as'],['all:af','Todas · ligas y copas de África',t=>t[4]==='af']];
@@ -1696,9 +1697,44 @@ const TALL=[['all','Todas las competiciones',()=>true],['all:int','Todas · inte
 ys.award=fillSel('yaward',AWARDS,ys.award);
 let ysBusy=0;
 const trName=t=>t[1]+(t[3]?' ('+t[2]+')':'');
+
+// --- Trofeos · jugadores: quién ha ganado más títulos (estando en el equipo campeón esa temporada) ---
+// Wikidata limita el tiempo de consulta por usuario, así que los datos se preparan con tools/trofeos_jugadores.py
+// en trofeos-jugadores.json: {t: fecha, c: [QID…], p: [[idESPN, nombre, [[índice de c, "temporada,temporada"]…]]…]}.
+// Solo jugadores con ID de ESPN en Wikidata (P3681), para poder abrir su ficha; sin lo ganado antes de los 17 (cantera).
+let tpData=null;
+const loadTp=()=>tpData||=fetch('trofeos-jugadores.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).catch(e=>{tpData=null;throw e});
+const tooYoung=(b,d)=>{const x=qv(b);return x&&(d-new Date(x))/31557600000<17};
+async function renderPlTrophies(my){
+  const grp=TALL.find(x=>x[0]===ys.comp),qs=new Set(grp?TROPHIES.filter(grp[2]).map(t=>t[0]):[ys.comp]);
+  const name=grp?grp[1]:trName(TR.get(ys.comp)||['',ys.comp]);
+  $('yload').style.display='block';$('yload').firstElementChild.style.width='100%';$('yout').innerHTML='';
+  $('ystatus').textContent=`Cargando jugadores campeones de ${name}…`;
+  let D=null;try{D=await loadTp()}catch(e){}
+  if(my!==ysBusy)return;
+  $('yload').style.display='none';
+  if(!D){$('ystatus').textContent='No se han podido cargar los títulos de los jugadores. Vuelve a intentarlo en un momento.';return}
+  const P=new Map();let tot=0;
+  for(const [e,n,by] of D.p)for(const [ci,tags] of by){const c=D.c[ci];if(!qs.has(c))continue;const k=tags.split(',').length;
+    const p=P.get(e)||{e,n,k:0,by:new Map()};p.k+=k;tot+=k;p.by.set(c,k);P.set(e,p)}
+  const rank=[...P.values()].sort((a,b)=>b.k-a.k||coll(a.n,b.n));
+  rank.forEach((c,i)=>{c.rk=i&&rank[i-1].k===c.k?rank[i-1].rk:i+1});
+  const q=norm(ys.q.trim()),list=rank.filter(c=>!q||norm(c.n).includes(q));
+  $('yTot').textContent=tot.toLocaleString('es-ES');$('yWin').textContent=rank.length.toLocaleString('es-ES');$('yTop').textContent=rank[0]?.k??'–';
+  $('ystatus').textContent=rank.length?`${name} · ${rank.length.toLocaleString('es-ES')} jugadores campeones · títulos ganados estando en el equipo campeón · solo jugadores con ficha en ESPN · datos de Wikidata del ${new Date(D.t).toLocaleDateString('es-ES')} (pueden faltar títulos)`:`Wikidata no tiene jugadores campeones de ${name}.`;
+  if(!rank.length)return;
+  const detail=c=>[...c.by].sort((a,b)=>b[1]-a[1]).map(([k,n])=>`${n} ${TR.get(k)?.[1]||''}`).join(' · ');
+  const li=c=>`<li class="${c.rk<=3?'p'+c.rk:''}"><span class="rk">${c.rk}</span><span class="n"><button class="lnk" data-pid="${esc(c.e)}" data-pn="${esc(c.n)}">${esc(c.n)}</button><small title="${esc(detail(c))}">${esc(detail(c))}</small></span><b>${c.k}</b></li>`;
+  const shown=list.slice(0,q?300:100),half=Math.ceil(shown.length/2);
+  $('yout').innerHTML=list.length?`<div class="cols">
+    <div class="card"><h3>Jugadores con más títulos <small>toca uno para ver su ficha y sus trofeos</small></h3><ol class="yrank">${shown.slice(0,half).map(li).join('')}</ol></div>
+    <div class="card"><h3>&nbsp;</h3><ol class="yrank">${shown.slice(half).map(li).join('')}</ol></div></div>`
+    :'<div class="card"><p class="meta">Ningún jugador con ese nombre.</p></div>';
+}
 async function renderTrophies(){
   const award=ys.view==='award',key=award?ys.award:ys.comp,my=++ysBusy;
   $('ycomp').hidden=award;$('yaward').hidden=!award;
+  if(ys.view==='player')return renderPlTrophies(my);
   const grp=!award&&TALL.find(x=>x[0]===key);
   const name=award?AW.get(key):grp?grp[1]:trName(TR.get(key)||['',key]);
   $('ystatus').textContent=`Cargando ${name}…`;$('yload').style.display='block';$('yout').innerHTML='';
@@ -1739,7 +1775,8 @@ $('yview').addEventListener('change',e=>{ys.view=e.target.value;saveYs();renderT
 $('ycomp').addEventListener('change',e=>{ys.comp=e.target.value;saveYs();renderTrophies()});
 $('yaward').addEventListener('change',e=>{ys.award=e.target.value;saveYs();renderTrophies()});
 let yqT;$('yq').addEventListener('input',e=>{ys.q=e.target.value;clearTimeout(yqT);yqT=setTimeout(renderTrophies,150)});
-$('yout').addEventListener('click',e=>{const b=e.target.closest('[data-pid]');if(b)openPlayer(b.dataset.pid,b.dataset.pn)});
+let palmFocus=0;
+$('yout').addEventListener('click',e=>{const b=e.target.closest('[data-pid]');if(b){palmFocus=String(b.dataset.pid);openPlayer(b.dataset.pid,b.dataset.pn)}});
 
 
 // Palmarés en las fichas (se carga aparte para no retrasar la ficha)
@@ -1755,6 +1792,8 @@ async function loadPlayerPalm(){
   let r=null;try{r=await playerTrophies(id)}catch(e){}
   const el=$('ppalm');if(!el||cal.kind!=='player'||cal.id!==id)return;
   el.querySelector('p')?.remove();
+  // abierto desde Trofeos: ir a sus títulos (la ficha puede redibujarse al llegar la foto, por eso se repite un momento)
+  if(palmFocus===String(id)){setTimeout(()=>$('ppalm')?.scrollIntoView({block:'start'}),300);setTimeout(()=>{if(palmFocus===String(id))palmFocus=0},5000)}
   if(!r){el.insertAdjacentHTML('beforeend','<p class="meta">No se ha podido conectar con Wikidata.</p>');return}
   const tot=r.groups.reduce((t,g)=>t+g.items.length,0);
   el.querySelector('small').textContent=`${tot} títulos con sus equipos · ${r.awards.reduce((t,a)=>t+Math.max(1,a.ys.size),0)} premios individuales · Wikidata`;
