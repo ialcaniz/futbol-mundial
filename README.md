@@ -1,6 +1,6 @@
-# Fútbol mundial
+# FutbolMania
 
-Web de un solo archivo que muestra los partidos de fútbol de todo el mundo por día, con las horas en la zona horaria de tu navegador. Incluye un gráfico de partidos por hora, filtros por estado (en directo, próximos, finalizados), por zona y por equipo o competición, y se actualiza sola mientras hay partidos en juego.
+Web de un solo archivo con los partidos de fútbol de todo el mundo por día (con las horas en la zona horaria de tu navegador), equipos, ligas, jugadores, goleadores, trofeos y análisis de partidos. Incluye un gráfico de partidos por hora, filtros por estado (en directo, próximos, finalizados), por zona y por equipo o competición, y se actualiza sola mientras hay partidos en juego.
 
 **Web publicada:** https://ialcaniz.github.io/futbol-mundial/
 
